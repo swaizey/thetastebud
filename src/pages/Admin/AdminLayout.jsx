@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import logo from '../../assets/logo.png'
 import styles from './AdminDashboard.module.css'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { apiRequest } from '../../utils/api.js'
+import AdminPasswordSetup from './AdminPasswordSetup.jsx'
 
 const navigation = [
   { label: 'Dashboard', icon: 'home', to: '/admin' },
@@ -41,9 +43,36 @@ function AdminIcon({ name }) {
 function AdminLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
   const [profileOpen, setProfileOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [pushSubscribed, setPushSubscribed] = useState(false)
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushMessage, setPushMessage] = useState('')
+  const pushSupported = 'serviceWorker' in navigator
+    && 'PushManager' in window
+    && 'Notification' in window
+
+  useEffect(() => {
+    let active = true
+    if (user?.passwordSetupRequired) {
+      return () => { active = false }
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      return () => { active = false }
+    }
+
+    navigator.serviceWorker.register('/service-worker.js')
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((subscription) => {
+        if (active) setPushSubscribed(Boolean(subscription))
+      })
+      .catch(() => {
+        if (active) setPushMessage('Browser notifications could not be initialized.')
+      })
+
+    return () => { active = false }
+  }, [user?.passwordSetupRequired])
   const isUserProfilePage = pathname.startsWith('/admin/users/')
   const isOrderDetailsPage = pathname.startsWith('/admin/orders/')
   const isMessageInboxPage = pathname === '/admin/messages'
@@ -58,6 +87,53 @@ function AdminLayout() {
     setProfileOpen(false)
     setSidebarOpen(false)
     navigate('/admin/login', { replace: true })
+  }
+  const toggleOrderNotifications = async () => {
+    setPushBusy(true)
+    setPushMessage('')
+    try {
+      if (pushSubscribed) {
+        const registration = await navigator.serviceWorker.register('/service-worker.js')
+        const currentSubscription = await registration.pushManager.getSubscription()
+        if (!currentSubscription) {
+          setPushSubscribed(false)
+          setPushMessage('Order notifications are already disabled on this browser.')
+          return
+        }
+        await apiRequest('/admin/push/subscriptions', {
+          method: 'DELETE',
+          body: JSON.stringify({ endpoint: currentSubscription.endpoint }),
+        })
+        await currentSubscription.unsubscribe()
+        setPushSubscribed(false)
+        setPushMessage('Order notifications are disabled on this browser.')
+        return
+      }
+
+      const permission = await Notification.requestPermission()
+      if (permission !== 'granted') {
+        setPushMessage('Allow notifications in your browser to receive new-order alerts.')
+        return
+      }
+
+      const registration = await navigator.serviceWorker.register('/service-worker.js')
+      const { data: { publicKey } } = await apiRequest('/admin/push/config')
+      const padding = '='.repeat((4 - (publicKey.length % 4)) % 4)
+      const binaryKey = atob(publicKey.replace(/-/g, '+').replace(/_/g, '/') + padding)
+      const applicationServerKey = Uint8Array.from(binaryKey, (character) => character.charCodeAt(0))
+      const subscription = await registration.pushManager.getSubscription()
+        || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
+      await apiRequest('/admin/push/subscriptions', {
+        method: 'PUT',
+        body: JSON.stringify(subscription.toJSON()),
+      })
+      setPushSubscribed(true)
+      setPushMessage('This browser will receive new-order notifications.')
+    } catch (error) {
+      setPushMessage(error instanceof Error ? error.message : 'Could not update order notifications.')
+    } finally {
+      setPushBusy(false)
+    }
   }
   const pageTitle = isOrderDetailsPage
     ? 'Order Details'
@@ -93,6 +169,8 @@ function AdminLayout() {
         : isSalesPage
           ? 'Track your business performance'
         : 'Welcome back, Admin!'
+
+  if (user?.passwordSetupRequired) return <AdminPasswordSetup />
 
   return (
     <div className={styles.dashboard}>
@@ -202,6 +280,19 @@ function AdminLayout() {
             {profileOpen && (
               <div className={styles.profileMenu}>
                 <span>Signed in as Admin</span>
+                <button
+                  type="button"
+                  disabled={!pushSupported || pushBusy}
+                  onClick={toggleOrderNotifications}
+                >
+                  {pushBusy
+                    ? 'Updating notifications...'
+                    : pushSubscribed
+                      ? 'Disable order notifications'
+                      : 'Enable order notifications'}
+                </button>
+                {!pushSupported && <span>Browser notifications are not supported here.</span>}
+                {pushMessage && <span role="status">{pushMessage}</span>}
                 <button type="button" onClick={logoutFromAdmin}>Logout</button>
               </div>
             )}

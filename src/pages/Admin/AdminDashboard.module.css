@@ -271,6 +271,22 @@
   text-decoration: none;
 }
 
+.profileMenu button {
+  padding: 0.4rem 0;
+  border: 0;
+  border-top: 1px solid #f3e5df;
+  background: transparent;
+  color: #9c381f;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profileMenu button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
