@@ -18,10 +18,10 @@ function AdminLogin() {
   const returnTo = typeof requestedPath === 'string' && /^\/admin(?:\/|$)/.test(requestedPath)
     ? requestedPath
     : '/admin'
-  const [mode, setMode] = useState('email')
+  const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [notice, setNotice] = useState('')
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -29,34 +29,19 @@ function AdminLogin() {
     if (isAdmin(user)) navigate(returnTo, { replace: true })
   }, [navigate, returnTo, user])
 
-  const requestCode = async (event) => {
+  const signIn = async (event) => {
     event.preventDefault()
     setError('')
-    setNotice('')
     setSubmitting(true)
     try {
-      await apiRequest('/auth/admin-login/request', {
+      await apiRequest('/auth/admin-login', {
         method: 'POST',
-        body: JSON.stringify({ email: email.trim() }),
-      })
-      setMode('code')
-      setNotice('If this email belongs to an authorized admin, a login code has been sent.')
-    } catch (requestError) {
-      setError(requestError.message || 'Unable to request a login code.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const verifyCode = async (event) => {
-    event.preventDefault()
-    setError('')
-    setNotice('')
-    setSubmitting(true)
-    try {
-      await apiRequest('/auth/admin-login/complete', {
-        method: 'POST',
-        body: JSON.stringify({ email: email.trim(), code: code.trim() }),
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          password,
+        }),
       })
       const signedInUser = await refreshUser()
       if (!isAdmin(signedInUser)) {
@@ -66,7 +51,7 @@ function AdminLogin() {
       }
       navigate(returnTo, { replace: true })
     } catch (requestError) {
-      setError(requestError.message || 'Unable to verify the login code.')
+      setError(requestError.message || 'Unable to sign in.')
     } finally {
       setSubmitting(false)
     }
@@ -92,67 +77,73 @@ function AdminLogin() {
             <img src={logo} alt="The Taste Bud by Joy" />
           </Link>
           <p className={styles.kicker}>Administrator access</p>
-          <h1 id="admin-login-title">{mode === 'email' ? 'Admin Sign In' : 'Enter Login Code'}</h1>
+          <h1 id="admin-login-title">Admin Sign In</h1>
           <p className={styles.subtitle}>
-            {mode === 'email'
-              ? 'Enter your authorized admin email to receive a sign-in code.'
-              : `Enter the six-digit code sent to ${email}.`}
+            Enter the full name, email, phone, and password registered for your administrator account.
           </p>
 
-          {mode === 'email' ? (
-            <form className={styles.form} onSubmit={requestCode}>
-              <label className={styles.field}>
-                <span>Email address</span>
-                <div className={styles.inputWrap}>
-                  <span aria-hidden="true" />
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    required
-                    maxLength={254}
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </div>
-              </label>
-              {error && <p className={styles.error} role="alert">{error}</p>}
-              <button className={styles.submit} type="submit" disabled={submitting}>
-                {submitting ? 'Sending…' : 'Send Login Code'}
-              </button>
-            </form>
-          ) : (
-            <form className={styles.form} onSubmit={verifyCode}>
-              <label className={styles.field}>
-                <span>Six-digit code</span>
-                <div className={styles.inputWrap}>
-                  <span aria-hidden="true" />
-                  <input
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    required
-                    maxLength={6}
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                  />
-                </div>
-              </label>
-              {notice && <p className={styles.notice} role="status">{notice}</p>}
-              {error && <p className={styles.error} role="alert">{error}</p>}
-              <button className={styles.submit} type="submit" disabled={submitting}>
-                {submitting ? 'Verifying…' : 'Sign In'}
-              </button>
-              <div className={styles.switchMode}>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => { setMode('email'); setCode(''); setError(''); setNotice('') }}
-                >
-                  Use another email or request a new code
-                </button>
+          <form className={styles.form} onSubmit={signIn}>
+            <label className={styles.field}>
+              <span>Full name</span>
+              <div className={styles.inputWrap}>
+                <span aria-hidden="true" />
+                <input
+                  type="text"
+                  autoComplete="name"
+                  required
+                  maxLength={120}
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                />
               </div>
-            </form>
-          )}
+            </label>
+            <label className={styles.field}>
+              <span>Email address</span>
+              <div className={styles.inputWrap}>
+                <span aria-hidden="true" />
+                <input
+                  type="email"
+                  autoComplete="username"
+                  required
+                  maxLength={254}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </div>
+            </label>
+            <label className={styles.field}>
+              <span>Phone number</span>
+              <div className={styles.inputWrap}>
+                <span aria-hidden="true" />
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  required
+                  maxLength={24}
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+              </div>
+            </label>
+            <label className={styles.field}>
+              <span>Password</span>
+              <div className={styles.inputWrap}>
+                <span aria-hidden="true" />
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  maxLength={128}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </div>
+            </label>
+            {error && <p className={styles.error} role="alert">{error}</p>}
+            <button className={styles.submit} type="submit" disabled={submitting}>
+              {submitting ? 'Signing in…' : 'Sign In'}
+            </button>
+          </form>
 
           <p className={styles.switchMode}><Link to="/login">Customer sign in</Link></p>
         </div>
