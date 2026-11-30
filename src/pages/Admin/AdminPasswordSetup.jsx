@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiRequest } from '../../utils/api.js'
+import { isPasswordStrongEnough } from '../../utils/passwordPolicy.js'
+import PasswordStrength from '../../components/PasswordStrength.jsx'
 import styles from '../Login/Login.module.css'
 
 function AdminPasswordSetup() {
@@ -17,6 +19,10 @@ function AdminPasswordSetup() {
     setError('')
     if (newPassword !== confirmation) {
       setError('Passwords do not match.')
+      return
+    }
+    if (!isPasswordStrongEnough(newPassword)) {
+      setError('Use 8–128 characters, including an uppercase letter, a number, and a special character.')
       return
     }
 
@@ -45,7 +51,7 @@ function AdminPasswordSetup() {
         <p className={styles.kicker}>Account setup</p>
         <h1 id="admin-password-setup-title">Choose a password</h1>
         <p className={styles.subtitle}>
-          Set a personal password to complete administrator setup. Use at least 12 characters.
+          Set a personal password to complete administrator setup. Use at least 8 characters, an uppercase letter, a number, and a special character.
         </p>
         <form className={styles.form} onSubmit={submitPassword}>
           <label className={styles.field}>
@@ -55,7 +61,7 @@ function AdminPasswordSetup() {
               <input
                 type="password"
                 autoComplete="new-password"
-                minLength={12}
+                minLength={8}
                 maxLength={128}
                 required
                 value={newPassword}
@@ -63,6 +69,7 @@ function AdminPasswordSetup() {
               />
             </div>
           </label>
+          <PasswordStrength password={newPassword} />
           <label className={styles.field}>
             <span>Confirm new password</span>
             <div className={styles.inputWrap}>
@@ -70,7 +77,7 @@ function AdminPasswordSetup() {
               <input
                 type="password"
                 autoComplete="new-password"
-                minLength={12}
+                minLength={8}
                 maxLength={128}
                 required
                 value={confirmation}

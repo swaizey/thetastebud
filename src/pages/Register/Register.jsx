@@ -3,8 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logo from '../../assets/logo.png'
 import heroFood from '../../assets/partyjollof.png'
 import GoogleAuthButton from '../../components/GoogleAuthButton.jsx'
+import PasswordStrength from '../../components/PasswordStrength.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { getAuthReturnPath } from '../../utils/authRedirect'
+import { isPasswordStrongEnough } from '../../utils/passwordPolicy.js'
 import loginStyles from '../Login/Login.module.css'
 import styles from './Register.module.css'
 
@@ -33,6 +35,7 @@ export default function Register() {
   const location = useLocation()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
+  const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -51,6 +54,11 @@ export default function Register() {
 
     const password = String(form.get('password'))
     const confirmation = String(form.get('confirmation'))
+    if (!isPasswordStrongEnough(password)) {
+      setError('Use 8–128 characters, including an uppercase letter, a number, and a special character.')
+      setSubmitting(false)
+      return
+    }
     if (password !== confirmation) {
       setError('Passwords do not match.')
       setSubmitting(false)
@@ -139,17 +147,20 @@ export default function Register() {
                 <input
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  minLength={1}
+                  minLength={8}
                   maxLength={128}
                   required
                   autoComplete="new-password"
                   placeholder="Password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                 />
                 <button className={loginStyles.passwordToggle} type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}>
                   <Icon name={showPassword ? 'eyeOff' : 'eye'} />
                 </button>
               </div>
             </label>
+            <PasswordStrength password={password} />
 
             <label className={loginStyles.field}>
               <span>Confirm password</span>

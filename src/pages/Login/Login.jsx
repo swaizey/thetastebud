@@ -6,6 +6,8 @@ import GoogleAuthButton from '../../components/GoogleAuthButton.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiRequest } from '../../utils/api'
 import { getAuthReturnPath } from '../../utils/authRedirect'
+import { isPasswordStrongEnough } from '../../utils/passwordPolicy.js'
+import PasswordStrength from '../../components/PasswordStrength.jsx'
 import styles from './Login.module.css'
 
 function Icon({ name }) {
@@ -48,6 +50,7 @@ export default function Login() {
   const [resetCodeSent, setResetCodeSent] = useState(false)
   const [resetEmail, setResetEmail] = useState('')
   const [resetPhone, setResetPhone] = useState('')
+  const [resetPassword, setResetPassword] = useState('')
   const searchParams = new URLSearchParams(location.search)
   const authState = location.state ?? {
     from: searchParams.get('return_to'),
@@ -93,6 +96,10 @@ export default function Login() {
         } else {
           const password = String(form.get('newPassword'))
           const confirmation = String(form.get('newConfirmation'))
+          if (!isPasswordStrongEnough(password)) {
+            setError('Use 8–128 characters, including an uppercase letter, a number, and a special character.')
+            return
+          }
           if (password !== confirmation) {
             setError('Passwords do not match.')
             return
@@ -110,6 +117,7 @@ export default function Login() {
           setResetCodeSent(false)
           setResetEmail('')
           setResetPhone('')
+          setResetPassword('')
           setNotice('Your password has been reset. Sign in with your new password.')
         }
       } else {
@@ -136,6 +144,7 @@ export default function Login() {
     setResetCodeSent(false)
     setResetEmail('')
     setResetPhone('')
+    setResetPassword('')
   }
 
   return (
@@ -293,14 +302,25 @@ export default function Login() {
                   <span>New password</span>
                   <div className={styles.inputWrap}>
                     <Icon name="lock" />
-                    <input name="newPassword" type="password" autoComplete="new-password" maxLength={128} required placeholder="New password" />
+                    <input
+                      name="newPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      placeholder="New password"
+                      value={resetPassword}
+                      onChange={(event) => setResetPassword(event.target.value)}
+                    />
                   </div>
                 </label>
+                <PasswordStrength password={resetPassword} />
                 <label className={styles.field}>
                   <span>Confirm new password</span>
                   <div className={styles.inputWrap}>
                     <Icon name="lock" />
-                    <input name="newConfirmation" type="password" autoComplete="new-password" maxLength={128} required placeholder="Confirm new password" />
+                    <input name="newConfirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required placeholder="Confirm new password" />
                   </div>
                 </label>
               </>
