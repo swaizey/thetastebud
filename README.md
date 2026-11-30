@@ -28,10 +28,23 @@ The production-ready static site is generated in `dist/`.
 
 ## Deployment
 
-Build the app with `npm run build` and publish the generated `dist/` directory.
-Configure the hosting provider to serve `index.html` for unknown paths so
-direct links to React routes work.
+The `Deploy frontend` GitHub Actions workflow builds and deploys to the
+`thetastebud` Cloudflare Worker on pushes to `main`. It can also be started
+manually from the repository's Actions tab on `main`. The workflow runs
+`npm ci`, builds `dist/`, uploads a version, and deploys that version without
+changing Worker triggers. `wrangler.jsonc` configures SPA fallbacks for direct
+React routes.
 
-This frontend currently has no backend authentication or authorization for its
-admin routes. Do not expose the admin UI or real customer data publicly until
-server-side access controls are implemented.
+This static-assets-only Worker does not support Worker triggers. GitHub Actions
+is used to trigger builds and deployments instead.
+
+Add these repository Actions secrets before enabling deployment:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token allowed to edit Workers Scripts
+  for the deployment account.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID containing the
+  `thetastebud` Worker.
+
+Admin pages are routable in the frontend, so security must be enforced by the
+API and not by hiding frontend routes. Keep the API's admin authentication and
+authorization enabled.
