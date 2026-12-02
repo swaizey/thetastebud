@@ -141,6 +141,63 @@
   color: #30631f;
 }
 
+.statusConfirmed,
+.statusPreparing,
+.statusReadyforPickup {
+  background: #dceaff;
+  color: #245690;
+}
+
+.statusOntheWay {
+  background: #dff0cd;
+  color: #30631f;
+}
+
+.statusCancelled {
+  background: #ffe0df;
+  color: #9c2823;
+}
+
+.deliveryInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  color: #59463d;
+  font-size: 0.86rem;
+}
+
+.deliveryInfo .icon {
+  width: 18px;
+  height: 18px;
+  color: #54140d;
+}
+
+.deliveryNote {
+  max-width: 100%;
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 62%);
+  color: #59463d;
+  overflow-wrap: anywhere;
+}
+
+.refreshWarning {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #efb8ae;
+  border-radius: 12px;
+  background: #fff0ed;
+  color: #8c2820;
+  font-size: 0.9rem;
+}
+
+.cancelledMessage {
+  margin: 0.8rem 0 0;
+  color: #9c2823;
+  font-weight: 700;
+  text-align: center;
+}
+
 .progress,
 .panel {
   border: 1px solid rgb(255 152 120 / 28%);

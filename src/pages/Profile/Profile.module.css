@@ -544,14 +544,29 @@
   color: #267237;
 }
 
+.statusConfirmed {
+  background: #dceaff;
+  color: #1767c7;
+}
+
 .statusPreparing {
   background: #ffe2cc;
   color: #b75b10;
 }
 
+.statusReadyforPickup {
+  background: #e9ddff;
+  color: #6445a5;
+}
+
 .statusOnTheWay {
   background: #dceaff;
   color: #1767c7;
+}
+
+.statusCancelled {
+  background: #ffe0df;
+  color: #9c2823;
 }
 
 .statusPending {

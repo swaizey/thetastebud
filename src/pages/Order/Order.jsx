@@ -16,10 +16,21 @@ const tabs = [
   { id: 'pending', label: 'Pending Orders', icon: 'clock' },
   { id: 'approved', label: 'Approved Orders', icon: 'check' },
   { id: 'delivered', label: 'Delivered Orders', icon: 'delivery' },
+  { id: 'cancelled', label: 'Cancelled Orders', icon: 'cancelled' },
   { id: 'payment', label: 'Payment Instructions', icon: 'card' },
 ]
 
 const money = (amount) => `₦${amount.toLocaleString('en-NG')}`
+const statusLabels = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  preparing: 'Preparing',
+  ready_for_pickup: 'Ready for Pickup',
+  on_the_way: 'On the Way',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  approved: 'Approved',
+}
 
 function splitFullName(fullName = '') {
   const [firstName = '', ...lastNameParts] = fullName.trim().split(/\s+/).filter(Boolean)
@@ -40,6 +51,7 @@ function TabIcon({ name }) {
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     check: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
     delivery: <><path d="M3 6h12v11H3zM15 10h4l3 3v4h-7z" /><circle cx="7" cy="19" r="2" /><circle cx="18" cy="19" r="2" /></>,
+    cancelled: <path d="m6 6 12 12M18 6 6 18" />,
     card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
     bank: <><path d="m3 9 9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18M2 18h20" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
@@ -108,14 +120,21 @@ function DeliveredEmptyState() {
 
 function OrderCard({ order }) {
   const firstItem = order.items[0]
+  const actualStatus = order.statusValue || order.status
+  const statusLabel = statusLabels[actualStatus] || actualStatus
   const statusClass = {
     pending: styles.statusPending,
     approved: styles.statusApproved,
     delivered: styles.statusDelivered,
-  }[order.status]
+    confirmed: styles.statusConfirmed,
+    preparing: styles.statusPreparing,
+    ready_for_pickup: styles.statusReadyforPickup,
+    on_the_way: styles.statusOnTheWay,
+    cancelled: styles.statusCancelled,
+  }[actualStatus]
 
   return (
-    <article className={`${styles.orderCard} ${order.status === 'delivered' ? styles.deliveredOrderCard : ''}`}>
+    <article className={`${styles.orderCard} ${actualStatus === 'delivered' ? styles.deliveredOrderCard : ''}`}>
       <img className={styles.orderImage} src={firstItem.image} alt={firstItem.name} />
       <div className={styles.orderDetails}>
         <h2>{firstItem.name}{order.items.length > 1 ? ` + ${order.items.length - 1} more` : ''}</h2>
@@ -132,9 +151,9 @@ function OrderCard({ order }) {
       <div className={styles.orderActions}>
         <span className={`${styles.statusBadge} ${statusClass}`}>
           <TabIcon name={order.status === 'pending' ? 'clock' : 'check'} />
-          {order.status[0].toUpperCase() + order.status.slice(1)}
+          {statusLabel}
         </span>
-        <Link to={`/order/${order.id}`}>
+        <Link to={`/order/${order.id}${order.source === 'checkout' || order.id.startsWith('TBJ-') ? '?source=checkout' : ''}`}>
           View Details <span aria-hidden="true">→</span>
         </Link>
       </div>
@@ -276,6 +295,7 @@ function Order() {
       })
       const order = {
         id: savedOrder.id,
+        source: 'checkout',
         createdAt: savedOrder.createdAt,
         items: savedItems,
         subtotal: savedOrder.subtotalMinor / 100,
@@ -341,6 +361,7 @@ function Order() {
     pending: { eyebrow: 'Order Updates', firstLine: 'Pending Orders', secondLine: '', description: 'Your orders that are being processed.' },
     approved: { eyebrow: 'Order Updates', firstLine: 'Approved Orders', secondLine: '', description: 'Orders that have been approved and are being processed.' },
     delivered: { eyebrow: 'Order Updates', firstLine: 'My Orders', secondLine: '', description: 'Track your orders and stay updated.' },
+    cancelled: { eyebrow: 'Order Updates', firstLine: 'Cancelled Orders', secondLine: '', description: 'Review orders that have been cancelled.' },
     payment: { eyebrow: 'Checkout', firstLine: 'Payment', secondLine: 'Instructions', description: 'Complete your payment to confirm your order.' },
   }[activeTab]
   const visibleOrders = orders.filter((order) => order.status === activeTab)
@@ -523,7 +544,7 @@ function Order() {
           )
         )}
 
-        {['pending', 'approved', 'delivered'].includes(activeTab) && (
+        {['pending', 'approved', 'delivered', 'cancelled'].includes(activeTab) && (
           <section className={styles.ordersView} aria-label={heroCopy.firstLine}>
             {visibleOrders.length > 0 ? (
               visibleOrders.map((order) => (

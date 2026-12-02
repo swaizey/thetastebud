@@ -764,6 +764,23 @@
   color: #30631f;
 }
 
+.statusConfirmed,
+.statusPreparing,
+.statusReadyforPickup {
+  background: #dceaff;
+  color: #245690;
+}
+
+.statusOnTheWay {
+  background: #dff0cd;
+  color: #30631f;
+}
+
+.statusCancelled {
+  background: #ffe0df;
+  color: #9c2823;
+}
+
 .orderActions a {
   display: inline-flex;
   align-items: center;

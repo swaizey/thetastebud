@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { useOrder } from '../../context/useOrder'
 import { readCart, saveCart } from '../../utils/orderStorage'
 import { apiRequest } from '../../utils/api.js'
@@ -7,12 +8,65 @@ import styles from './OrderDetails.module.css'
 
 const money = (amount) => `₦${amount.toLocaleString('en-NG')}`
 const steps = ['Order Placed', 'Preparing', 'On The Way', 'Delivered']
-const statusStep = { pending: 0, approved: 1, preparing: 1, delivered: 3, 'on the way': 2 }
-const savedStatusLabels = {
-  confirmed: 'approved',
-  preparing: 'preparing',
-  ready_for_pickup: 'preparing',
-  on_the_way: 'on the way',
+const statusLabels = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  preparing: 'Preparing',
+  ready_for_pickup: 'Ready for Pickup',
+  on_the_way: 'On the Way',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  approved: 'Approved',
+}
+const statusStep = {
+  pending: 0,
+  confirmed: 0,
+  approved: 1,
+  preparing: 1,
+  ready_for_pickup: 1,
+  on_the_way: 2,
+  delivered: 3,
+  cancelled: -1,
+}
+
+function statusBucket(status) {
+  if (status === 'pending' || status === 'delivered' || status === 'cancelled') return status
+  return 'approved'
+}
+
+function statusValue(order) {
+  if (order.statusValue) return order.statusValue
+  return order.status === 'on the way' ? 'on_the_way' : order.status
+}
+
+function formatDate(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function mapRemoteOrder(savedOrder, source) {
+  const status = savedOrder.status
+  return {
+    id: savedOrder.id,
+    source,
+    status: statusBucket(status),
+    statusValue: status,
+    createdAt: savedOrder.created_at,
+    expectedDeliveryAt: savedOrder.expected_delivery_at,
+    deliveryNote: savedOrder.delivery_note,
+    subtotal: Number(savedOrder.subtotal_minor) / 100,
+    deliveryFee: Number(savedOrder.delivery_fee_minor) / 100,
+    total: Number(savedOrder.total_minor) / 100,
+    items: savedOrder.items.map((item) => ({
+      id: item.menu_item_id || item.id,
+      name: item.item_name,
+      image: item.image_url,
+      price: Number(item.unit_price_minor) / 100,
+      quantity: Number(item.quantity),
+    })),
+  }
 }
 
 function OrderIcon({ name }) {
@@ -36,55 +90,64 @@ function OrderIcon({ name }) {
 
 function OrderDetails() {
   const { orderId } = useParams()
-  const { state } = useLocation()
+  const location = useLocation()
+  const { state } = location
   const navigate = useNavigate()
-  const { orders } = useOrder()
+  const { orders, setOrders } = useOrder()
+  const { user, loading: authLoading } = useAuth()
+  const userId = user?.id
   const cachedOrder = orders.find((savedOrder) => savedOrder.id === orderId)
   const stateOrder = state?.order?.id === orderId && Array.isArray(state.order.items) ? state.order : null
+  const source = new URLSearchParams(location.search).get('source')
+  const isCheckoutOrder = source === 'checkout' ||
+    cachedOrder?.source === 'checkout' ||
+    stateOrder?.source === 'checkout' ||
+    orderId.startsWith('TBJ-')
   const [fetchedOrderResult, setFetchedOrderResult] = useState({ orderId: null, order: null, error: '' })
 
   useEffect(() => {
-    if (cachedOrder || stateOrder) return undefined
+    if (authLoading || !userId) return undefined
 
     let active = true
-    apiRequest(`/orders/${encodeURIComponent(orderId)}`)
-      .then((response) => {
+    const refreshOrder = async () => {
+      try {
+        const endpoint = isCheckoutOrder ? 'checkout-orders' : 'orders'
+        const response = await apiRequest(`/${endpoint}/${encodeURIComponent(orderId)}`)
         const savedOrder = response.data
         if (!Array.isArray(savedOrder.items)) throw new TypeError('The order response must contain its items.')
-        if (active) {
-          setFetchedOrderResult({
-            orderId,
-            error: '',
-            order: {
-              id: savedOrder.id,
-              status: savedStatusLabels[savedOrder.status] || savedOrder.status,
-              createdAt: savedOrder.created_at,
-              subtotal: Number(savedOrder.subtotal_minor) / 100,
-              deliveryFee: Number(savedOrder.delivery_fee_minor) / 100,
-              total: Number(savedOrder.total_minor) / 100,
-              items: savedOrder.items.map((item) => ({
-                id: item.menu_item_id || item.id,
-                name: item.item_name,
-                image: item.image_url,
-                price: Number(item.unit_price_minor) / 100,
-                quantity: Number(item.quantity),
-              })),
-            },
-          })
-        }
-      })
-      .catch((error) => {
-        if (active) setFetchedOrderResult({ orderId, order: null, error: error.message || 'Unable to load this order.' })
-      })
+        if (!active) return
+
+        const order = mapRemoteOrder(savedOrder, isCheckoutOrder ? 'checkout' : 'managed')
+        setFetchedOrderResult({ orderId, order, error: '' })
+        setOrders((currentOrders) => {
+          const existingIndex = currentOrders.findIndex((saved) => saved.id === orderId)
+          if (existingIndex < 0) return [order, ...currentOrders]
+          return currentOrders.map((saved, index) => index === existingIndex
+            ? { ...saved, ...order }
+            : saved)
+        })
+      } catch (error) {
+        if (!active) return
+        setFetchedOrderResult((current) => ({
+          orderId,
+          order: current.orderId === orderId ? current.order : null,
+          error: error.message || 'Unable to refresh this order.',
+        }))
+      }
+    }
+
+    refreshOrder()
+    const intervalId = window.setInterval(refreshOrder, 30_000)
 
     return () => {
       active = false
+      window.clearInterval(intervalId)
     }
-  }, [cachedOrder, orderId, stateOrder])
+  }, [authLoading, isCheckoutOrder, orderId, setOrders, userId])
 
   const currentOrderResult = fetchedOrderResult.orderId === orderId ? fetchedOrderResult : null
-  const order = cachedOrder || stateOrder || currentOrderResult?.order
-  const loading = !cachedOrder && !stateOrder && !currentOrderResult
+  const order = currentOrderResult?.order || cachedOrder || stateOrder
+  const loading = !order && (authLoading || (user && !currentOrderResult))
   const fetchError = currentOrderResult?.error || ''
 
   if (!order) {
@@ -100,13 +163,11 @@ function OrderDetails() {
   }
 
   const firstItem = order.items[0]
-  const currentStep = statusStep[order.status] ?? 0
+  const currentStatus = statusValue(order)
+  const currentStatusLabel = statusLabels[currentStatus] || currentStatus
+  const currentStep = statusStep[currentStatus] ?? 0
   const itemCount = order.items.reduce((count, item) => count + item.quantity, 0)
-  const placedAt = new Date(order.createdAt)
-  const dateLabel = placedAt.toLocaleString('en-NG', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  const dateLabel = formatDate(order.createdAt)
 
   const reorder = () => {
     const itemsById = new Map(readCart().map((item) => [item.id, item]))
@@ -145,27 +206,39 @@ function OrderDetails() {
               <OrderIcon name="calendar" />
               <time dateTime={order.createdAt}>{dateLabel}</time>
             </p>
-            <span className={`${styles.status} ${styles[`status${order.status[0].toUpperCase()}${order.status.slice(1)}`]}`}>
+            <span className={`${styles.status} ${styles[`status${currentStatusLabel.replaceAll(' ', '')}`] || ''}`}>
               <OrderIcon name="check" />
-              {order.status[0].toUpperCase() + order.status.slice(1)}
+              {currentStatusLabel}
             </span>
+            {order.expectedDeliveryAt && (
+              <p className={styles.deliveryInfo}>
+                <OrderIcon name="calendar" />
+                Estimated delivery: <time dateTime={order.expectedDeliveryAt}>{formatDate(order.expectedDeliveryAt)}</time>
+              </p>
+            )}
+            {order.deliveryNote && <p className={styles.deliveryNote}>Delivery note: {order.deliveryNote}</p>}
           </div>
         </section>
 
-        <section className={styles.progress} aria-label={`Order progress: ${order.status}`}>
+        {fetchError && <p className={styles.refreshWarning} role="status">Order updates could not be refreshed: {fetchError}</p>}
+
+        <section className={styles.progress} aria-label={`Order progress: ${currentStatusLabel}`}>
           <ol>
             {steps.map((step, index) => (
-              <li className={index <= currentStep ? styles.stepDone : ''} key={step}>
+              <li className={currentStep >= 0 && index <= currentStep ? styles.stepDone : ''} key={step}>
                 <span className={styles.stepMarker}>
                   <OrderIcon name="check" />
                 </span>
                 <span className={styles.stepLabel}>{step}</span>
-                {index === currentStep && (
+                {currentStep >= 0 && index === currentStep && (
                   <span className={styles.stepCurrent}>Current status</span>
                 )}
               </li>
             ))}
           </ol>
+          {currentStatus === 'cancelled' && (
+            <p className={styles.cancelledMessage}>This order has been cancelled.</p>
+          )}
         </section>
 
         <section className={styles.panel} aria-labelledby="items-title">

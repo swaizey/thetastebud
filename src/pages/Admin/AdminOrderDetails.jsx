@@ -12,15 +12,6 @@ const statuses = [
   ['delivered', 'Delivered'],
   ['cancelled', 'Cancelled'],
 ]
-const transitions = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['preparing', 'cancelled'],
-  preparing: ['ready_for_pickup', 'cancelled'],
-  ready_for_pickup: ['on_the_way', 'cancelled'],
-  on_the_way: ['delivered'],
-  delivered: [],
-  cancelled: [],
-}
 
 function DetailsIcon({ name }) {
   const paths = {
@@ -193,20 +184,23 @@ function AdminOrderDetails() {
   if (!order) return null
 
   const status = order.status
-  const statusName = statuses.find(([value]) => value === status)?.[1] || status
-  const availableStatuses = (transitions[status] || []).filter((nextStatus) => isCheckoutOrder || (
-    nextStatus === 'cancelled'
-      ? order.payment_status !== 'payment_confirmed'
-      : nextStatus === 'pending' || order.payment_status === 'payment_confirmed'
-  ))
+  const displayedStatus = draftStatus || status
+  const statusName = statuses.find(([value]) => value === displayedStatus)?.[1] || displayedStatus
+  const canSelectStatus = (nextStatus) => {
+    if (nextStatus === status) return true
+    if (nextStatus === 'cancelled') {
+      return isCheckoutOrder || order.payment_status !== 'payment_confirmed'
+    }
+    return isCheckoutOrder || nextStatus === 'pending' || order.payment_status === 'payment_confirmed'
+  }
   const progressStatuses = statuses.filter(([value]) => value !== 'cancelled').map(([, label]) => label)
   const currentStep = progressStatuses.indexOf(statusName)
   const items = order.items || []
   const currency = order.currency || 'NGN'
   const address = [order.address_line, order.city, order.region].filter(Boolean).join(', ') ||
     (isCheckoutOrder ? 'Not collected; confirm with the customer.' : 'No delivery address provided.')
-  const expectedDelivery = order.expected_delivery_at
-    ? new Date(order.expected_delivery_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+  const expectedDelivery = draftDeliveryAt
+    ? new Date(draftDeliveryAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
     : 'Not scheduled'
 
   return (
@@ -278,9 +272,9 @@ function AdminOrderDetails() {
           <h2 className={styles.panelTitle} id="update-status-title"><DetailsIcon name="refresh" />Update Order Status</h2>
           <ol className={styles.statusTimeline}>
             {statuses.map(([value, name], index) => {
-              const isCancelled = status === 'cancelled' && value === 'cancelled'
-              const isComplete = status !== 'cancelled' && value !== 'cancelled' && index < currentStep
-              const isCurrent = value === status
+              const isCancelled = displayedStatus === 'cancelled' && value === 'cancelled'
+              const isComplete = displayedStatus !== 'cancelled' && value !== 'cancelled' && index < currentStep
+              const isCurrent = value === displayedStatus
               return (
                 <li className={`${isComplete ? styles.stepComplete : ''} ${isCurrent || isCancelled ? styles.stepCurrent : ''} ${isCancelled ? styles.stepCancelled : ''}`} key={name}>
                   <span className={styles.stepIcon}>
@@ -295,9 +289,8 @@ function AdminOrderDetails() {
             <label>
               Set Status
               <select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}>
-                <option value={status}>{statusName}</option>
-                {availableStatuses.map((value) => (
-                  <option key={value} value={value}>{statuses.find(([statusValue]) => statusValue === value)?.[1]}</option>
+                {statuses.map(([value, name]) => (
+                  <option key={value} value={value} disabled={!canSelectStatus(value)}>{name}</option>
                 ))}
               </select>
             </label>
@@ -312,8 +305,8 @@ function AdminOrderDetails() {
               Delivery note
               <textarea value={draftDeliveryNote} maxLength="1000" onChange={(event) => setDraftDeliveryNote(event.target.value)} />
             </label>
-            {!isCheckoutOrder && order.payment_status !== 'payment_confirmed' && draftStatus !== 'pending' && draftStatus !== 'cancelled' && (
-              <p role="note">Payment must be confirmed before fulfillment can proceed.</p>
+            {!isCheckoutOrder && order.payment_status !== 'payment_confirmed' && (
+              <p role="note">Confirm payment to enable fulfillment statuses.</p>
             )}
             {isCheckoutOrder && <p role="note">Confirm any payment separately before fulfillment; checkout payments are not tracked here.</p>}
             <button className={styles.updateButton} type="submit" disabled={busy}><DetailsIcon name="check" />{busy ? 'Saving…' : 'Update Order'}</button>
@@ -331,7 +324,7 @@ function AdminOrderDetails() {
           <h2 className={styles.panelTitle} id="order-actions-title"><DetailsIcon name="refresh" />Order Actions</h2>
           <div className={styles.actions}>
             <button type="button" onClick={() => window.print()}><DetailsIcon name="print" />Print Receipt</button>
-            <button type="button" onClick={cancelOrder} disabled={busy || !availableStatuses.includes('cancelled')}><DetailsIcon name="cancel" />Cancel Order</button>
+            <button type="button" onClick={cancelOrder} disabled={busy || !canSelectStatus('cancelled')}><DetailsIcon name="cancel" />Cancel Order</button>
             <button type="button" onClick={() => etaInputRef.current?.focus()}><DetailsIcon name="reschedule" />Reschedule</button>
           </div>
         </section>

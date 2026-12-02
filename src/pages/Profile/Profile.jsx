@@ -64,10 +64,10 @@ function formatDate(date) {
 function statusLabel(status) {
   const labels = {
     pending: 'Pending',
-    confirmed: 'Preparing',
+    confirmed: 'Confirmed',
     approved: 'Preparing',
     preparing: 'Preparing',
-    ready_for_pickup: 'Preparing',
+    ready_for_pickup: 'Ready for Pickup',
     on_the_way: 'On The Way',
     'on the way': 'On The Way',
     delivered: 'Delivered',
@@ -203,7 +203,7 @@ function CustomerProfile() {
                         <td>{formatDate(order.created_at)}</td>
                         <td>{formatAmount(Number(order.total_minor || 0) / 100)}</td>
                         <td><span className={`${styles.orderStatus} ${styles[`status${label.replaceAll(' ', '')}`]}`}>{label}</span></td>
-                        <td><Link to={`/order/${order.id}`}>View Details <ProfileIcon name="arrow" /></Link></td>
+                        <td><Link to={`/order/${order.id}${order.source === 'checkout' ? '?source=checkout' : ''}`}>View Details <ProfileIcon name="arrow" /></Link></td>
                       </tr>
                     )
                   })}
