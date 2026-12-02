@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useOrder } from '../../context/useOrder'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { apiRequest } from '../../utils/api.js'
+import { apiRequest, apiRequestAll } from '../../utils/api.js'
 import styles from './Order.module.css'
 import orderHero from '../../assets/orderhero.png'
 import {
@@ -30,6 +30,40 @@ const statusLabels = {
   delivered: 'Delivered',
   cancelled: 'Cancelled',
   approved: 'Approved',
+}
+
+function statusBucket(status) {
+  if (status === 'pending' || status === 'delivered' || status === 'cancelled') return status
+  return 'approved'
+}
+
+function mapAccountOrder(record, existing) {
+  const itemNames = String(record.item_names || '').split(', ').filter(Boolean)
+  const items = existing?.items?.length
+    ? existing.items
+    : (itemNames.length ? itemNames : ['Order details']).map((name, index) => ({
+      id: `${record.id}-${index}`,
+      name,
+      image: orderHero,
+      price: 0,
+      quantity: 1,
+    }))
+
+  return {
+    ...existing,
+    id: record.id,
+    source: record.source,
+    createdAt: record.created_at,
+    subtotal: Number(record.subtotal_minor ?? record.total_minor ?? 0) / 100,
+    deliveryFee: Number(record.delivery_fee_minor || 0) / 100,
+    total: Number(record.total_minor || 0) / 100,
+    status: statusBucket(record.status),
+    statusValue: record.status,
+    expectedDeliveryAt: record.expected_delivery_at,
+    deliveryNote: record.delivery_note,
+    whatsappStatus: record.whatsapp_status || existing?.whatsappStatus,
+    items,
+  }
 }
 
 function splitFullName(fullName = '') {
@@ -119,7 +153,7 @@ function DeliveredEmptyState() {
 }
 
 function OrderCard({ order }) {
-  const firstItem = order.items[0]
+  const firstItem = order.items[0] || { name: 'Order details', image: orderHero }
   const actualStatus = order.statusValue || order.status
   const statusLabel = statusLabels[actualStatus] || actualStatus
   const statusClass = {
@@ -165,6 +199,7 @@ function Order() {
   const [cart, setCart] = useState(readCart)
   const { orders, setOrders } = useOrder()
   const { user, loading: authLoading, refreshUser } = useAuth()
+  const userId = user?.id
   const location = useLocation()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('cart')
@@ -175,6 +210,35 @@ function Order() {
   const [checkoutPending, setCheckoutPending] = useState(false)
   const [pendingCheckoutId, setPendingCheckoutId] = useState('')
   const [profileDraft, setProfileDraft] = useState(null)
+  const [ordersSyncError, setOrdersSyncError] = useState('')
+
+  useEffect(() => {
+    if (authLoading || !userId) return undefined
+
+    let active = true
+    const syncOrders = async () => {
+      try {
+        const records = await apiRequestAll('/orders')
+        if (!active) return
+        setOrders((currentOrders) => {
+          const currentById = new Map(currentOrders.map((order) => [order.id, order]))
+          const remoteOrders = records.map((record) => mapAccountOrder(record, currentById.get(record.id)))
+          const remoteIds = new Set(remoteOrders.map((order) => order.id))
+          return [...remoteOrders, ...currentOrders.filter((order) => !remoteIds.has(order.id))]
+        })
+        setOrdersSyncError('')
+      } catch (syncError) {
+        if (active) setOrdersSyncError(syncError.message || 'Unable to refresh your orders.')
+      }
+    }
+
+    syncOrders()
+    const intervalId = window.setInterval(syncOrders, 30_000)
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+    }
+  }, [authLoading, setOrders, userId])
 
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0)
   const deliveryFee = cart.length > 0 ? 1000 : 0
@@ -411,6 +475,12 @@ function Order() {
             )
           })}
         </nav>
+
+        {ordersSyncError && activeTab !== 'cart' && (
+          <p className={styles.checkoutError} role="alert">
+            Order updates could not be refreshed: {ordersSyncError}
+          </p>
+        )}
 
         {activeTab === 'cart' && (
           cart.length > 0 ? (

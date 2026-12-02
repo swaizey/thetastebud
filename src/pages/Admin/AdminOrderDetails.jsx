@@ -25,6 +25,7 @@ function DetailsIcon({ name }) {
     utensils: <><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c-3 3-3 8 0 10h3V3" /></>,
     refresh: <><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></>,
     check: <path d="m5 12 4 4L19 6" />,
+    checkCircle: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
     delivery: <><path d="M3 6h12v11H3zM15 10h4l3 3v4h-7z" /><circle cx="7" cy="19" r="2" /><circle cx="18" cy="19" r="2" /></>,
     close: <path d="m6 6 12 12M18 6 6 18" />,
     calendarClock: <><rect x="3" y="5" width="13" height="16" rx="2" /><path d="M8 3v4M3 10h13M19 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 1.5V15l1 1" /></>,
@@ -195,6 +196,15 @@ function AdminOrderDetails() {
   }
   const progressStatuses = statuses.filter(([value]) => value !== 'cancelled').map(([, label]) => label)
   const currentStep = progressStatuses.indexOf(statusName)
+  const statusIcons = {
+    pending: 'clock',
+    confirmed: 'checkCircle',
+    preparing: 'utensils',
+    ready_for_pickup: 'bag',
+    on_the_way: 'delivery',
+    delivered: 'check',
+    cancelled: 'cancel',
+  }
   const items = order.items || []
   const currency = order.currency || 'NGN'
   const address = [order.address_line, order.city, order.region].filter(Boolean).join(', ') ||
@@ -275,25 +285,37 @@ function AdminOrderDetails() {
               const isCancelled = displayedStatus === 'cancelled' && value === 'cancelled'
               const isComplete = displayedStatus !== 'cancelled' && value !== 'cancelled' && index < currentStep
               const isCurrent = value === displayedStatus
+              const isSelectable = canSelectStatus(value)
               return (
                 <li className={`${isComplete ? styles.stepComplete : ''} ${isCurrent || isCancelled ? styles.stepCurrent : ''} ${isCancelled ? styles.stepCancelled : ''}`} key={name}>
-                  <span className={styles.stepIcon}>
-                    <DetailsIcon name={value === 'on_the_way' || value === 'ready_for_pickup' ? 'delivery' : value === 'cancelled' ? 'close' : 'check'} />
-                  </span>
-                  <span>{name}</span>
+                  <button
+                    className={styles.statusChoice}
+                    type="button"
+                    aria-label={`Set order status to ${name}`}
+                    aria-pressed={isCurrent}
+                    title={isSelectable
+                      ? `Select ${name}`
+                      : value === 'cancelled'
+                        ? 'Use the refund workflow before cancelling a payment-confirmed order'
+                        : 'Confirm payment before fulfillment'}
+                    disabled={busy || !isSelectable}
+                    onClick={() => {
+                      setDraftStatus(value)
+                      setError('')
+                      setNotice('')
+                    }}
+                  >
+                    <span className={styles.stepIcon}>
+                      <DetailsIcon name={statusIcons[value]} />
+                    </span>
+                    <span>{name}</span>
+                  </button>
                 </li>
               )
             })}
           </ol>
+          <p className={styles.statusHelp}>Choose a status, then click Update Order to save it.</p>
           <form className={styles.statusForm} onSubmit={updateOrder}>
-            <label>
-              Set Status
-              <select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}>
-                {statuses.map(([value, name]) => (
-                  <option key={value} value={value} disabled={!canSelectStatus(value)}>{name}</option>
-                ))}
-              </select>
-            </label>
             <label>
               Expected Delivery Date &amp; Time
               <span className={styles.etaInputWrap}>

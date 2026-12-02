@@ -433,9 +433,6 @@
 .statusTimeline li {
   position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.28rem;
   color: #71595b;
   font-size: 0.58rem;
   text-align: center;
@@ -458,6 +455,7 @@
 .stepIcon {
   z-index: 1;
   display: grid;
+  position: relative;
   width: 33px;
   height: 33px;
   place-items: center;
@@ -470,6 +468,39 @@
 .stepIcon .icon {
   width: 17px;
   height: 17px;
+}
+
+.statusChoice {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+}
+
+.statusChoice:hover:not(:disabled) .stepIcon {
+  border-color: #ff7653;
+  color: #e65d3c;
+}
+
+.statusChoice:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid #ff9878;
+  outline-offset: 3px;
+}
+
+.statusChoice:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .stepComplete,
@@ -504,6 +535,13 @@
   background: #d8403d;
 }
 
+.statusHelp {
+  margin: -0.25rem 0 0.75rem;
+  color: #806b6d;
+  font-size: 0.64rem;
+  text-align: center;
+}
+
 .statusForm {
   display: grid;
   gap: 0.65rem;
@@ -516,7 +554,6 @@
   font-size: 0.65rem;
 }
 
-.statusForm select,
 .statusForm textarea,
 .etaInputWrap {
   width: 100%;
@@ -525,11 +562,6 @@
   border-radius: 11px;
   background: #fffaf8;
   color: #39262a;
-}
-
-.statusForm select {
-  padding: 0.45rem 0.65rem;
-  font-size: 0.72rem;
 }
 
 .statusForm textarea {
@@ -593,7 +625,6 @@
   font-size: 0.72rem;
 }
 
-.statusForm select:focus-visible,
 .datePickerButton:focus-visible,
 .etaInputWrap:focus-within {
   outline: 2px solid #ff9878;
