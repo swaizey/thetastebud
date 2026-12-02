@@ -116,6 +116,8 @@ function AdminOrders() {
     return records.map((record) => ({
         ...record,
         number: record.order_number,
+        source: record.source || 'managed',
+        whatsappStatus: record.whatsapp_status,
         customer: record.customer_name || 'Customer',
         phone: record.customer_phone || '—',
         items: record.item_names ? record.item_names.split(', ') : [],
@@ -329,7 +331,9 @@ function AdminOrders() {
                     />
                   </td>
                   <td className={styles.orderId}>
-                    <Link to={`/admin/orders/${order.id}`} state={{ order }}>#{order.number}</Link>
+                    {order.source === 'checkout'
+                      ? <span>#{order.number}<small>Online checkout</small></span>
+                      : <Link to={`/admin/orders/${order.id}`} state={{ order }}>#{order.number}</Link>}
                   </td>
                   <td>
                     <div className={styles.customerCell}>
@@ -351,41 +355,45 @@ function AdminOrders() {
                   <td className={styles.eta}>{order.eta}</td>
                   <td>
                     <div className={styles.rowActions}>
-                      <button type="button" aria-label={`View order ${order.id}`} onClick={() => navigate(`/admin/orders/${order.id}`, { state: { order } })}>
-                        <OrderIcon name="eye" />
-                      </button>
-                      <div className={styles.actionMenuWrap}>
-                        <button
-                          type="button"
-                          aria-label={`More actions for order ${order.id}`}
-                          aria-expanded={openActionsId === order.id}
-                          onClick={() => setOpenActionsId(openActionsId === order.id ? null : order.id)}
-                        >
-                          <OrderIcon name="more" />
-                        </button>
-                        {openActionsId === order.id && (
-                          <div className={styles.actionMenu}>
-                            <span>Update status</span>
-                            {(allowedTransitions[order.statusValue] || [])
-                              .filter((statusValue) => statusValue === 'cancelled'
-                                ? order.payment_status !== 'payment_confirmed'
-                                : order.payment_status === 'payment_confirmed')
-                              .map((statusValue) => {
-                              const status = statusLabels[statusValue]
-                              return (
+                      {order.source === 'checkout'
+                        ? <span className={styles.checkoutStatus}>WhatsApp {order.whatsappStatus || 'pending'}</span>
+                        : <>
+                            <button type="button" aria-label={`View order ${order.id}`} onClick={() => navigate(`/admin/orders/${order.id}`, { state: { order } })}>
+                              <OrderIcon name="eye" />
+                            </button>
+                            <div className={styles.actionMenuWrap}>
                               <button
-                                  disabled={busyOrderId === order.id}
-                                  key={statusValue}
                                 type="button"
-                                  onClick={() => updateStatus(order.id, statusValue)}
+                                aria-label={`More actions for order ${order.id}`}
+                                aria-expanded={openActionsId === order.id}
+                                onClick={() => setOpenActionsId(openActionsId === order.id ? null : order.id)}
                               >
-                                {status}
+                                <OrderIcon name="more" />
                               </button>
-                              )
-                            })}
-                          </div>
-                        )}
-                      </div>
+                              {openActionsId === order.id && (
+                                <div className={styles.actionMenu}>
+                                  <span>Update status</span>
+                                  {(allowedTransitions[order.statusValue] || [])
+                                    .filter((statusValue) => statusValue === 'cancelled'
+                                      ? order.payment_status !== 'payment_confirmed'
+                                      : order.payment_status === 'payment_confirmed')
+                                    .map((statusValue) => {
+                                      const status = statusLabels[statusValue]
+                                      return (
+                                        <button
+                                          disabled={busyOrderId === order.id}
+                                          key={statusValue}
+                                          type="button"
+                                          onClick={() => updateStatus(order.id, statusValue)}
+                                        >
+                                          {status}
+                                        </button>
+                                      )
+                                    })}
+                                </div>
+                              )}
+                            </div>
+                          </>}
                     </div>
                   </td>
                 </tr>

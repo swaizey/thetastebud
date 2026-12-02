@@ -291,6 +291,20 @@
   text-decoration: underline;
 }
 
+.orderId small {
+  display: block;
+  margin-top: 0.15rem;
+  color: #806b6d;
+  font-size: 0.58rem;
+  font-weight: 500;
+}
+
+.checkoutStatus {
+  color: #806b6d;
+  font-size: 0.62rem;
+  white-space: nowrap;
+}
+
 .customerCell {
   display: flex;
   align-items: center;

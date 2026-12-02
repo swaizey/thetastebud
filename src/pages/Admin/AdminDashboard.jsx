@@ -127,7 +127,7 @@ function AdminDashboard() {
     const [dashboardResponse, orderRecords, menuRecords, salesResponse] = await Promise.all([
       apiRequest('/admin/dashboard'),
       apiRequestAll('/admin/orders'),
-      apiRequestAll('/admin/menu/items'),
+      apiRequestAll('/menu/items'),
       apiRequest(`/admin/reports/sales${params}`),
     ])
     return {
