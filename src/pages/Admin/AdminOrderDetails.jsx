@@ -1,11 +1,26 @@
-import { useRef, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import styles from './AdminOrderDetails.module.css'
+import { apiRequest } from '../../utils/api'
 
-const deliveryAddress = '123 Market Road, Onitsha, Anambra State, Nigeria'
-const deliveryFee = 1000
-const statusNames = ['Pending', 'Preparing', 'On the Way', 'Delivered', 'Cancelled']
-const progressStatuses = statusNames.slice(0, 4)
+const statuses = [
+  ['pending', 'Pending'],
+  ['confirmed', 'Confirmed'],
+  ['preparing', 'Preparing'],
+  ['ready_for_pickup', 'Ready for Pickup'],
+  ['on_the_way', 'On the Way'],
+  ['delivered', 'Delivered'],
+  ['cancelled', 'Cancelled'],
+]
+const transitions = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['preparing', 'cancelled'],
+  preparing: ['ready_for_pickup', 'cancelled'],
+  ready_for_pickup: ['on_the_way', 'cancelled'],
+  on_the_way: ['delivered'],
+  delivered: [],
+  cancelled: [],
+}
 
 function DetailsIcon({ name }) {
   const paths = {
@@ -33,12 +48,16 @@ function DetailsIcon({ name }) {
 function OrderCustomerAvatar({ order }) {
   if (order.avatar) return <img className={styles.customerAvatar} src={order.avatar} alt="" />
 
-  const initials = order.customer.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()
+  const initials = (order.customer || 'C').split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()
   return <span className={styles.avatarFallback} aria-label={`${order.customer} avatar`}>{initials}</span>
 }
 
-function formatAmount(amount) {
-  return `₦${amount.toLocaleString('en-NG')}`
+function formatAmount(minor, currency = 'NGN') {
+  return new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).format(Number(minor || 0) / 100)
 }
 
 function formatOrderDate(date) {
@@ -46,117 +65,173 @@ function formatOrderDate(date) {
   return `${parsedDate.toLocaleDateString('en-NG', { dateStyle: 'medium' })} • ${parsedDate.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}`
 }
 
-function getLocalDateValue(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+function toLocalDateTimeValue(timestamp) {
+  if (!timestamp) return ''
+  const date = new Date(timestamp)
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return localDate.toISOString().slice(0, 16)
 }
 
 function AdminOrderDetails() {
-  const { state } = useLocation()
   const { orderId } = useParams()
   const etaInputRef = useRef(null)
-  const deliveryDateInputRef = useRef(null)
-  const order = state?.order
-  const [status, setStatus] = useState(order?.status || 'Pending')
-  const [draftStatus, setDraftStatus] = useState(order?.status || 'Pending')
-  const [eta, setEta] = useState(order?.eta && order.eta !== '—' ? order.eta : 'Today, 7pm')
-  const [draftEta, setDraftEta] = useState(order?.eta && order.eta !== '—' ? order.eta : 'Today, 7pm')
-  const [deliveryDate, setDeliveryDate] = useState(getLocalDateValue)
+  const [order, setOrder] = useState(null)
+  const [draftStatus, setDraftStatus] = useState('')
+  const [draftDeliveryAt, setDraftDeliveryAt] = useState('')
+  const [draftDeliveryNote, setDraftDeliveryNote] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  if (!order) {
+  const fetchOrder = useCallback(async () => {
+    const response = await apiRequest(`/orders/${orderId}`)
+    return response.data
+  }, [orderId])
+
+  const applyOrder = useCallback((record) => {
+    setOrder(record)
+    setDraftStatus(record.status)
+    setDraftDeliveryAt(toLocalDateTimeValue(record.expected_delivery_at))
+    setDraftDeliveryNote(record.delivery_note || '')
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchOrder()
+      .then((record) => {
+        if (!active) return
+        applyOrder(record)
+        setError('')
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || 'Unable to load this order.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [applyOrder, fetchOrder])
+
+  const refreshOrder = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      applyOrder(await fetchOrder())
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load this order.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const updateOrder = async (event) => {
+    event.preventDefault()
+    if (!order) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiRequest(`/admin/orders/${order.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: draftStatus,
+          expectedDeliveryAt: draftDeliveryAt ? new Date(draftDeliveryAt).toISOString() : null,
+          deliveryNote: draftDeliveryNote.trim() || null,
+        }),
+      })
+      setNotice('Order updated successfully.')
+      await refreshOrder()
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to update this order.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cancelOrder = async () => {
+    if (!order) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiRequest(`/admin/orders/${order.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'cancelled' }),
+      })
+      setNotice('Order cancelled successfully.')
+      await refreshOrder()
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to cancel this order.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loading) {
+    return <main className={styles.missingOrder}><p role="status">Loading current production order…</p></main>
+  }
+  if (error && !order) {
     return (
       <main className={styles.missingOrder}>
-        <h2>Order details are unavailable</h2>
-        <p>Open an order from the Orders page to view its information.</p>
+        <p role="alert">{error}</p>
         <Link to="/admin/orders">Back to Orders</Link>
       </main>
     )
   }
+  if (!order) return null
 
-  const orderItems = order.items || []
-  const fee = order.amount > 0 ? Math.min(deliveryFee, order.amount) : 0
-  const subtotal = order.amount - fee
-  const baseItemAmount = orderItems.length ? Math.floor(subtotal / orderItems.length) : 0
-  const items = orderItems.map((item, index) => ({
-    ...item,
-    quantity: 1,
-    amount: index === orderItems.length - 1
-      ? subtotal - baseItemAmount * (orderItems.length - 1)
-      : baseItemAmount,
-  }))
-  const currentStep = progressStatuses.indexOf(status)
-
-  const updateOrder = (event) => {
-    event.preventDefault()
-    setStatus(draftStatus)
-    setEta(draftEta.trim() || '—')
-    setNotice('Order information updated.')
-  }
-
-  const openDeliveryDatePicker = () => {
-    const dateInput = deliveryDateInputRef.current
-    if (!dateInput) return
-
-    if (typeof dateInput.showPicker === 'function') {
-      dateInput.showPicker()
-    } else {
-      dateInput.click()
-    }
-  }
-
-  const updateDeliveryDate = (event) => {
-    const selectedDate = event.target.value
-    setDeliveryDate(selectedDate)
-    if (!selectedDate) return
-
-    const time = draftEta.match(/,\s*(.+)$/)?.[1]
-    const formattedDate = new Date(`${selectedDate}T00:00:00`).toLocaleDateString('en-NG', { dateStyle: 'medium' })
-    setDraftEta(`${formattedDate}${time ? `, ${time}` : ''}`)
-  }
-
-  const cancelOrder = () => {
-    setStatus('Cancelled')
-    setDraftStatus('Cancelled')
-    setNotice('Order cancelled.')
-  }
+  const status = order.status
+  const statusName = statuses.find(([value]) => value === status)?.[1] || status
+  const availableStatuses = (transitions[status] || []).filter((nextStatus) => (
+    nextStatus === 'cancelled'
+      ? order.payment_status !== 'payment_confirmed'
+      : nextStatus === 'pending' || order.payment_status === 'payment_confirmed'
+  ))
+  const progressStatuses = statuses.filter(([value]) => value !== 'cancelled').map(([, label]) => label)
+  const currentStep = progressStatuses.indexOf(statusName)
+  const items = order.items || []
+  const currency = order.currency || 'NGN'
+  const address = [order.address_line, order.city, order.region].filter(Boolean).join(', ')
+  const expectedDelivery = order.expected_delivery_at
+    ? new Date(order.expected_delivery_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+    : 'Not scheduled'
 
   return (
     <main className={styles.detailsPage}>
+      {error && <p role="alert">{error}</p>}
       <div className={styles.topGrid}>
         <section className={styles.orderInfoCard} aria-label="Order and customer information">
           <div className={styles.orderSummary}>
             <span className={styles.bagIcon}><DetailsIcon name="bag" /></span>
             <span className={styles.label}>Order ID</span>
-            <strong className={styles.orderId}>#{order.id || orderId}</strong>
-            <span className={`${styles.statusBadge} ${styles[`status${status.replaceAll(' ', '')}`]}`}>
-              <span />{status}
+            <strong className={styles.orderId}>#{order.order_number}</strong>
+            <span className={`${styles.statusBadge} ${styles[`status${statusName.replaceAll(' ', '')}`]}`}>
+              <span />{statusName}
             </span>
             <div className={styles.orderPlaced}>
               <DetailsIcon name="calendar" />
-              <span><small>Order Date</small><strong>{formatOrderDate(order.createdAt)}</strong></span>
+              <span><small>Order Date</small><strong>{formatOrderDate(order.created_at)}</strong></span>
             </div>
           </div>
           <div className={styles.customerDetails}>
             <div className={styles.customerIdentity}>
               <OrderCustomerAvatar order={order} />
-              <span><small>Customer</small><strong>{order.customer}</strong></span>
+              <span><small>Customer</small><strong>{order.customer_name}</strong></span>
             </div>
-            <p><DetailsIcon name="phone" />{order.phone}</p>
-            <p><DetailsIcon name="mail" />{order.email || `${order.customer.toLowerCase().replaceAll(' ', '.')}@gmail.com`}</p>
+            <p><DetailsIcon name="phone" />{order.customer_phone}</p>
+            <p><DetailsIcon name="mail" />{order.customer_email}</p>
             <div className={styles.deliveryAddress}>
               <DetailsIcon name="pin" />
-              <span><small>Delivery Address</small>{deliveryAddress}</span>
+              <span><small>Delivery Address</small>{address}</span>
             </div>
           </div>
         </section>
 
         <section className={styles.deliveryEstimate} aria-labelledby="delivery-estimate-title">
           <h2 id="delivery-estimate-title"><DetailsIcon name="clock" />Estimated Delivery</h2>
-          <strong>{eta}</strong>
-          <span>(in ~ 1h 25m)</span>
+          <strong>{expectedDelivery}</strong>
+          <span>Payment: {order.payment_status?.replaceAll('_', ' ') || 'Unknown'}</span>
           <button type="button" onClick={() => etaInputRef.current?.focus()}>
             <DetailsIcon name="calendar" />Update Date
           </button>
@@ -168,34 +243,34 @@ function AdminOrderDetails() {
           <h2 className={styles.panelTitle} id="ordered-items-title"><DetailsIcon name="utensils" />Ordered Items</h2>
           <div className={styles.itemsList}>
             {items.map((item) => (
-              <article className={styles.orderItem} key={item.name}>
-                <img src={item.image} alt="" />
-                <span className={styles.itemName}><strong>{item.name}</strong><small>Special instructions available</small></span>
-                <strong className={styles.unitAmount}>{formatAmount(item.amount)}</strong>
+              <article className={styles.orderItem} key={item.id}>
+                {item.image_url ? <img src={item.image_url} alt="" /> : <span className={styles.itemImageFallback} aria-hidden="true" />}
+                <span className={styles.itemName}><strong>{item.item_name}</strong><small>{item.quantity} ordered</small></span>
+                <strong className={styles.unitAmount}>{formatAmount(item.unit_price_minor, currency)}</strong>
                 <span className={styles.quantity}>× {item.quantity}</span>
-                <strong className={styles.itemTotal}>{formatAmount(item.amount * item.quantity)}</strong>
+                <strong className={styles.itemTotal}>{formatAmount(item.line_total_minor, currency)}</strong>
               </article>
             ))}
             {items.length === 0 && <p className={styles.noItems}>No items were recorded for this order.</p>}
           </div>
           <dl className={styles.amountSummary}>
-            <div><dt>Subtotal</dt><dd>{formatAmount(subtotal)}</dd></div>
-            <div><dt>Delivery Fee</dt><dd>{formatAmount(fee)}</dd></div>
-            <div className={styles.totalAmount}><dt>Total Amount</dt><dd>{formatAmount(order.amount)}</dd></div>
+            <div><dt>Subtotal</dt><dd>{formatAmount(order.subtotal_minor, currency)}</dd></div>
+            <div><dt>Delivery Fee</dt><dd>{formatAmount(order.delivery_fee_minor, currency)}</dd></div>
+            <div className={styles.totalAmount}><dt>Total Amount</dt><dd>{formatAmount(order.total_minor, currency)}</dd></div>
           </dl>
         </section>
 
         <section className={`${styles.panel} ${styles.statusPanel}`} aria-labelledby="update-status-title">
           <h2 className={styles.panelTitle} id="update-status-title"><DetailsIcon name="refresh" />Update Order Status</h2>
           <ol className={styles.statusTimeline}>
-            {statusNames.map((name, index) => {
-              const isCancelled = status === 'Cancelled' && name === 'Cancelled'
-              const isComplete = status !== 'Cancelled' && index < currentStep
-              const isCurrent = name === status
+            {statuses.map(([value, name], index) => {
+              const isCancelled = status === 'cancelled' && value === 'cancelled'
+              const isComplete = status !== 'cancelled' && value !== 'cancelled' && index < currentStep
+              const isCurrent = value === status
               return (
                 <li className={`${isComplete ? styles.stepComplete : ''} ${isCurrent || isCancelled ? styles.stepCurrent : ''} ${isCancelled ? styles.stepCancelled : ''}`} key={name}>
                   <span className={styles.stepIcon}>
-                    <DetailsIcon name={name === 'On the Way' ? 'delivery' : name === 'Cancelled' ? 'close' : 'check'} />
+                    <DetailsIcon name={value === 'on_the_way' || value === 'ready_for_pickup' ? 'delivery' : value === 'cancelled' ? 'close' : 'check'} />
                   </span>
                   <span>{name}</span>
                 </li>
@@ -206,34 +281,27 @@ function AdminOrderDetails() {
             <label>
               Set Status
               <select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}>
-                {statusNames.map((name) => <option key={name}>{name}</option>)}
+                <option value={status}>{statusName}</option>
+                {availableStatuses.map((value) => (
+                  <option key={value} value={value}>{statuses.find(([statusValue]) => statusValue === value)?.[1]}</option>
+                ))}
               </select>
             </label>
             <label>
               Expected Delivery Date &amp; Time
               <span className={styles.etaInputWrap}>
-                <button
-                  type="button"
-                  className={styles.datePickerButton}
-                  aria-label="Choose expected delivery date"
-                  onClick={openDeliveryDatePicker}
-                >
-                  <DetailsIcon name="calendar" />
-                </button>
-                <input
-                  ref={deliveryDateInputRef}
-                  className={styles.datePicker}
-                  type="date"
-                  value={deliveryDate}
-                  aria-hidden="true"
-                  tabIndex={-1}
-                  onChange={updateDeliveryDate}
-                />
-                <input ref={etaInputRef} value={draftEta} onChange={(event) => setDraftEta(event.target.value)} />
+                <input ref={etaInputRef} type="datetime-local" value={draftDeliveryAt} onChange={(event) => setDraftDeliveryAt(event.target.value)} />
                 <DetailsIcon name="clock" />
               </span>
             </label>
-            <button className={styles.updateButton} type="submit"><DetailsIcon name="check" />Update Order Status</button>
+            <label>
+              Delivery note
+              <textarea value={draftDeliveryNote} maxLength="1000" onChange={(event) => setDraftDeliveryNote(event.target.value)} />
+            </label>
+            {order.payment_status !== 'payment_confirmed' && draftStatus !== 'pending' && draftStatus !== 'cancelled' && (
+              <p role="note">Payment must be confirmed before fulfillment can proceed.</p>
+            )}
+            <button className={styles.updateButton} type="submit" disabled={busy}><DetailsIcon name="check" />{busy ? 'Saving…' : 'Update Order'}</button>
             {notice && <p className={styles.notice} role="status">{notice}</p>}
           </form>
         </section>
@@ -242,13 +310,13 @@ function AdminOrderDetails() {
       <div className={styles.bottomGrid}>
         <section className={`${styles.panel} ${styles.notesPanel}`} aria-labelledby="order-notes-title">
           <h2 className={styles.panelTitle} id="order-notes-title"><DetailsIcon name="bag" />Order Notes / Special Instructions</h2>
-          <p>Please make sure the order is prepared as requested. Thank you!</p>
+          <p>{order.delivery_instructions || order.delivery_note || 'No special instructions were provided.'}</p>
         </section>
         <section className={`${styles.panel} ${styles.actionsPanel}`} aria-labelledby="order-actions-title">
           <h2 className={styles.panelTitle} id="order-actions-title"><DetailsIcon name="refresh" />Order Actions</h2>
           <div className={styles.actions}>
             <button type="button" onClick={() => window.print()}><DetailsIcon name="print" />Print Receipt</button>
-            <button type="button" onClick={cancelOrder} disabled={status === 'Cancelled'}><DetailsIcon name="cancel" />Cancel Order</button>
+            <button type="button" onClick={cancelOrder} disabled={busy || !availableStatuses.includes('cancelled')}><DetailsIcon name="cancel" />Cancel Order</button>
             <button type="button" onClick={() => etaInputRef.current?.focus()}><DetailsIcon name="reschedule" />Reschedule</button>
           </div>
         </section>

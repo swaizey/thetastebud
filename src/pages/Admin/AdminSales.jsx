@@ -1,50 +1,57 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './AdminSales.module.css'
-import jollof from '../../assets/partyjollof.png'
-import friedRice from '../../assets/agoyinspecial.png'
-import noodles from '../../assets/plainpasta.png'
+import { apiRequest, apiRequestAll } from '../../utils/api'
 
-const salesByPeriod = {
-  monthly: [
-    { label: 'Jan', value: 420 },
-    { label: 'Feb', value: 610 },
-    { label: 'Mar', value: 520 },
-    { label: 'Apr', value: 590 },
-    { label: 'May', value: 740 },
-    { label: 'Jun', value: 870 },
-    { label: 'Jul', value: 650 },
-    { label: 'Aug', value: 780 },
-  ],
-  weekly: [
-    { label: 'Mon', value: 380 },
-    { label: 'Tue', value: 620 },
-    { label: 'Wed', value: 480 },
-    { label: 'Thu', value: 710 },
-    { label: 'Fri', value: 560 },
-    { label: 'Sat', value: 900 },
-    { label: 'Sun', value: 740 },
-  ],
+function formatCurrency(minor, currency = 'NGN') {
+  return new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).format(Number(minor || 0) / 100)
 }
 
-const topItems = [
-  { name: 'Jollof Rice with Chicken', orders: 842, revenue: 421000, image: jollof },
-  { name: 'Fried Rice with Fish', orders: 621, revenue: 310500, image: friedRice },
-  { name: 'Noodles', orders: 412, revenue: 164800, image: noodles },
-]
+function dateString(date) {
+  return date.toISOString().slice(0, 10)
+}
 
-const recentSales = [
-  { date: 'Nov 17, 2026 04:32 PM', id: 'TB10468', customer: 'Chioma Nwosu', amount: 5000, status: 'Delivered' },
-  { date: 'Nov 17, 2026 03:50 PM', id: 'TB10467', customer: 'Emeka Okafor', amount: 6000, status: 'Preparing' },
-  { date: 'Nov 17, 2026 02:15 PM', id: 'TB10466', customer: 'Ngozi Uche', amount: 5000, status: 'Pending' },
-]
+function orderStatusLabel(status) {
+  return ({
+    pending: 'Pending',
+    confirmed: 'Confirmed',
+    preparing: 'Preparing',
+    ready_for_pickup: 'Ready',
+    on_the_way: 'On the Way',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled',
+  })[status] || status
+}
 
-const salesMetrics = [
-  { label: 'Total Sales', value: '₦1,247,500', change: '12%', icon: 'cart' },
-  { label: 'Total Orders', value: '3,428', change: '15%', icon: 'orders' },
-  { label: 'Total Customers', value: '2,480', change: '18%', icon: 'users' },
-  { label: 'Avg Rating', value: '4.8', change: '0.2', icon: 'star' },
-]
+function buildChartData(report, period) {
+  const amounts = new Map(report.map(({ day, gross_minor }) => [day, Number(gross_minor || 0) / 100]))
+  const today = new Date()
+  const buckets = []
+
+  if (period === 'weekly') {
+    for (let daysAgo = 6; daysAgo >= 0; daysAgo -= 1) {
+      const date = new Date(today)
+      date.setUTCDate(date.getUTCDate() - daysAgo)
+      const key = dateString(date)
+      buckets.push({
+        label: date.toLocaleDateString('en-NG', { weekday: 'short', timeZone: 'UTC' }),
+        value: amounts.get(key) || 0,
+      })
+    }
+  } else {
+    const count = Math.ceil(today.getUTCDate() / 7)
+    for (let week = 0; week < count; week += 1) buckets.push({ label: `Wk ${week + 1}`, value: 0 })
+    report.forEach(({ day, gross_minor }) => {
+      const week = Math.floor((Number(day.slice(8, 10)) - 1) / 7)
+      if (buckets[week]) buckets[week].value += Number(gross_minor || 0) / 100
+    })
+  }
+  return buckets
+}
 
 function SalesIcon({ name }) {
   const paths = {
@@ -63,10 +70,6 @@ function SalesIcon({ name }) {
   )
 }
 
-function formatCurrency(value) {
-  return `₦${value.toLocaleString('en-NG')}`
-}
-
 function SalesChart({ period, data }) {
   const width = 1000
   const height = 190
@@ -74,9 +77,12 @@ function SalesChart({ period, data }) {
   const right = 982
   const top = 14
   const bottom = 158
-  const maxValue = 1000
-  const points = data.map((item, index) => {
-    const x = left + (right - left) * index / (data.length - 1)
+  const chartData = data.length ? data : [{ label: '—', value: 0 }]
+  const maxValue = Math.max(1, ...chartData.map(({ value }) => value))
+  const points = chartData.map((item, index) => {
+    const x = chartData.length === 1
+      ? (left + right) / 2
+      : left + (right - left) * index / (chartData.length - 1)
     const y = bottom - (bottom - top) * item.value / maxValue
     return { ...item, x, y }
   })
@@ -85,10 +91,15 @@ function SalesChart({ period, data }) {
   ).join(' ')
   const areaPath = `${linePath} L ${right} ${bottom} L ${left} ${bottom} Z`
 
+  const axisLabels = [1, 0.75, 0.5, 0.25, 0].map((fraction) => (
+    new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 0 })
+      .format(maxValue * fraction)
+  ))
+
   return (
-    <div className={styles.chart} role="img" aria-label={`${period} sales chart showing ${data.map(({ label }) => label).join(', ')}`}>
+    <div className={styles.chart} role="img" aria-label={`${period} sales chart showing ${chartData.map(({ label }) => label).join(', ')}`}>
       <div className={styles.yLabels} aria-hidden="true">
-        <span>1M</span><span>750k</span><span>500k</span><span>250k</span><span>0</span>
+        {axisLabels.map((label, index) => <span key={index}>{label}</span>)}
       </div>
       <svg className={styles.chartSvg} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         {[top, top + 36, top + 72, top + 108, bottom].map((y) => (
@@ -104,7 +115,7 @@ function SalesChart({ period, data }) {
         ))}
       </svg>
       <div className={styles.xLabels} aria-hidden="true">
-        {data.map(({ label }) => <span key={label}>{label}</span>)}
+        {chartData.map(({ label }) => <span key={label}>{label}</span>)}
       </div>
     </div>
   )
@@ -112,20 +123,89 @@ function SalesChart({ period, data }) {
 
 function AdminSales() {
   const [period, setPeriod] = useState('monthly')
+  const [dashboard, setDashboard] = useState(null)
+  const [chartData, setChartData] = useState([])
+  const [topItems, setTopItems] = useState([])
+  const [recentSales, setRecentSales] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const fetchSalesData = useCallback(async () => {
+    const today = new Date()
+    const from = new Date(today)
+    if (period === 'weekly') from.setUTCDate(from.getUTCDate() - 6)
+    else from.setUTCDate(1)
+    const range = `?from=${dateString(from)}&to=${dateString(today)}`
+    const [dashboardResponse, salesResponse, itemResponse, orderRecords] = await Promise.all([
+      apiRequest('/admin/dashboard'),
+      apiRequest(`/admin/reports/sales${range}`),
+      apiRequest('/admin/reports/menu-items?limit=5'),
+      apiRequestAll('/admin/orders'),
+    ])
+    return {
+      dashboard: dashboardResponse.data,
+      chartData: buildChartData(salesResponse.data, period),
+      topItems: itemResponse.data,
+      recentSales: orderRecords.slice(0, 5),
+    }
+  }, [period])
+
+  useEffect(() => {
+    let active = true
+    fetchSalesData()
+      .then((result) => {
+        if (!active) return
+        setDashboard(result.dashboard)
+        setChartData(result.chartData)
+        setTopItems(result.topItems)
+        setRecentSales(result.recentSales)
+        setError('')
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || 'Unable to load current sales data.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [fetchSalesData])
+
+  const refreshSales = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchSalesData()
+      setDashboard(result.dashboard)
+      setChartData(result.chartData)
+      setTopItems(result.topItems)
+      setRecentSales(result.recentSales)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load current sales data.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const currency = dashboard?.currency || 'NGN'
+  const salesMetrics = dashboard ? [
+    { label: 'Confirmed Sales (30d)', value: formatCurrency(dashboard.confirmedSales30d?.total_minor, currency), icon: 'cart' },
+    { label: 'Total Orders', value: Number(dashboard.orders?.total || 0).toLocaleString('en-NG'), icon: 'orders' },
+    { label: 'Active Customers', value: Number(dashboard.activeUsers || 0).toLocaleString('en-NG'), icon: 'users' },
+    { label: 'Delivered Orders (30d)', value: Number(dashboard.orders?.delivered_30d || 0).toLocaleString('en-NG'), icon: 'star' },
+  ] : []
 
   return (
     <main className={styles.salesPage}>
+      {error && <p role="alert">{error}</p>}
+      {loading && <p role="status">Loading current production data…</p>}
+      <button type="button" onClick={refreshSales} disabled={loading}>Refresh data</button>
       <section className={styles.metrics} aria-label="Sales summary">
-        {salesMetrics.map(({ label, value, change, icon }) => (
+        {salesMetrics.map(({ label, value, icon }) => (
           <article className={styles.metricCard} key={label}>
             <span className={styles.metricIcon}><SalesIcon name={icon} /></span>
             <strong>{value}</strong>
             <span>{label}</span>
             <SalesIcon name={icon} />
-            <span className={styles.metricChange}>
-              <span aria-hidden="true">↑</span> {change}
-              <small>vs last month</small>
-            </span>
           </article>
         ))}
       </section>
@@ -147,7 +227,7 @@ function AdminSales() {
             ))}
           </div>
         </div>
-        <SalesChart period={period} data={salesByPeriod[period]} />
+        <SalesChart period={period} data={chartData} />
       </section>
 
       <div className={styles.bottomGrid}>
@@ -157,13 +237,14 @@ function AdminSales() {
             <Link to="/admin/menu">View All <SalesIcon name="arrow" /></Link>
           </div>
           <ol className={styles.topList}>
-            {topItems.map(({ name, orders, revenue, image }) => (
-              <li key={name}>
-                <img src={image} alt="" />
-                <div><strong>{name}</strong><span>{orders.toLocaleString('en-NG')} orders</span></div>
-                <strong className={styles.revenue}>{formatCurrency(revenue)}</strong>
+            {topItems.map((item) => (
+              <li key={`${item.menu_item_id || 'archived'}-${item.name}`}>
+                {item.image_url ? <img src={item.image_url} alt="" /> : <span aria-hidden="true" />}
+                <div><strong>{item.name}</strong><span>{Number(item.order_count || 0).toLocaleString('en-NG')} items sold</span></div>
+                <strong className={styles.revenue}>{formatCurrency(item.revenue_minor, currency)}</strong>
               </li>
             ))}
+            {!loading && topItems.length === 0 && <li>No confirmed item sales yet.</li>}
           </ol>
         </section>
 
@@ -178,15 +259,17 @@ function AdminSales() {
                 <tr><th>Date &amp; Time</th><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th></tr>
               </thead>
               <tbody>
-                {recentSales.map(({ date, id, customer, amount, status }) => (
-                  <tr key={id}>
-                    <td>{date}</td>
-                    <td>#{id}</td>
-                    <td>{customer}</td>
-                    <td className={styles.saleAmount}>{formatCurrency(amount)}</td>
-                    <td><span className={`${styles.statusBadge} ${styles[`status${status}`]}`}>{status}</span></td>
+                {recentSales.map((order) => {
+                  const status = orderStatusLabel(order.status)
+                  return <tr key={order.id}>
+                    <td>{new Date(order.created_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                    <td>#{order.order_number}</td>
+                    <td>{order.customer_name}</td>
+                    <td className={styles.saleAmount}>{formatCurrency(order.total_minor, currency)}</td>
+                    <td><span className={`${styles.statusBadge} ${styles[`status${status.replaceAll(' ', '')}`]}`}>{status}</span></td>
                   </tr>
-                ))}
+                })}
+                {!loading && recentSales.length === 0 && <tr><td colSpan="5">No orders found.</td></tr>}
               </tbody>
             </table>
           </div>

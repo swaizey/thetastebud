@@ -289,6 +289,14 @@
   object-fit: cover;
 }
 
+.topList li > span {
+  display: block;
+  width: 58px;
+  height: 48px;
+  border-radius: 9px;
+  background: #ffe8e0;
+}
+
 .topList li > div {
   display: flex;
   flex-direction: column;
@@ -379,6 +387,23 @@
 .statusPending {
   background: #ffe7d0;
   color: #b75b10;
+}
+
+.statusConfirmed,
+.statusReady {
+  background: #e8e1ff;
+  color: #5d48a4;
+}
+
+.statusOnTheWay,
+.statusDelivered {
+  background: #ddf2d6;
+  color: #247232;
+}
+
+.statusCancelled {
+  background: #ffe1e1;
+  color: #a63434;
 }
 
 @media (max-width: 1000px) {

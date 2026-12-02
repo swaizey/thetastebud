@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProfilePageShell from '../Profile/ProfilePageShell.jsx'
 import styles from './MessagePages.module.css'
-import { MESSAGE_CHANGE_EVENT, readConversations, readUserConversations } from '../../utils/messageStorage.js'
+import { apiRequestAll } from '../../utils/api'
 
 function formatUpdatedAt(date) {
   return new Date(date).toLocaleString('en-NG', {
@@ -13,23 +13,45 @@ function formatUpdatedAt(date) {
   })
 }
 
+function mapConversation(record) {
+  return {
+    ...record,
+    name: record.customer_name,
+    email: record.customer_email,
+    updatedAt: record.last_message_at || record.updated_at,
+    lastMessage: record.last_message_body || (record.last_message_media_id ? 'Photo' : ''),
+  }
+}
+
 function Inbox({ isAdmin = false }) {
-  const [conversations, setConversations] = useState(() =>
-    isAdmin ? readConversations() : readUserConversations(),
-  )
+  const [conversations, setConversations] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const isMounted = useRef(true)
+
+  const refreshConversations = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true)
+    try {
+      const records = await apiRequestAll('/conversations')
+      if (!isMounted.current) return
+      setConversations(records.map(mapConversation))
+      setError('')
+    } catch (requestError) {
+      if (isMounted.current) setError(requestError.message || 'Unable to load conversations.')
+    } finally {
+      if (isMounted.current) setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
-    const refreshConversations = () => {
-      setConversations(isAdmin ? readConversations() : readUserConversations())
-    }
-
-    window.addEventListener(MESSAGE_CHANGE_EVENT, refreshConversations)
-    window.addEventListener('storage', refreshConversations)
+    isMounted.current = true
+    Promise.resolve().then(() => refreshConversations(false))
+    const interval = window.setInterval(() => refreshConversations(false), 30000)
     return () => {
-      window.removeEventListener(MESSAGE_CHANGE_EVENT, refreshConversations)
-      window.removeEventListener('storage', refreshConversations)
+      isMounted.current = false
+      window.clearInterval(interval)
     }
-  }, [isAdmin])
+  }, [refreshConversations])
 
   const sortedConversations = [...conversations].sort(
     (first, second) => new Date(second.updatedAt) - new Date(first.updatedAt),
@@ -45,10 +67,11 @@ function Inbox({ isAdmin = false }) {
         <span>{sortedConversations.length} {sortedConversations.length === 1 ? 'conversation' : 'conversations'}</span>
       </header>
 
-      {sortedConversations.length > 0 ? (
+      {error && <p role="alert">{error}</p>}
+      {loading && <p role="status">Loading conversations…</p>}
+      {!loading && sortedConversations.length > 0 ? (
         <div className={styles.conversationList}>
           {sortedConversations.map((conversation) => {
-            const lastMessage = conversation.messages[conversation.messages.length - 1]
             const to = isAdmin
               ? `/admin/messages/${conversation.id}`
               : `/messages/${conversation.id}`
@@ -67,15 +90,20 @@ function Inbox({ isAdmin = false }) {
                     {isAdmin ? `${conversation.name} · ${conversation.email}` : 'The Taste Bud Support'}
                   </span>
                   <span className={styles.conversationPreview}>
-                    {lastMessage?.text || (lastMessage?.attachment?.kind === 'image' ? 'Photo' : lastMessage?.attachment ? 'Video' : '')}
+                    {conversation.lastMessage}
                   </span>
                 </span>
+                {Number(conversation.unread_count) > 0 && (
+                  <span className={styles.unreadCount} aria-label={`${conversation.unread_count} unread messages`}>
+                    {conversation.unread_count}
+                  </span>
+                )}
                 <span className={styles.conversationArrow} aria-hidden="true">→</span>
               </Link>
             )
           })}
         </div>
-      ) : (
+      ) : !loading && (
         <div className={styles.emptyInbox}>
           <span className={styles.emptyInboxIcon} aria-hidden="true">✉</span>
           <h3>No messages yet</h3>
@@ -83,6 +111,7 @@ function Inbox({ isAdmin = false }) {
           {!isAdmin && <Link to="/contact">Contact us</Link>}
         </div>
       )}
+      {!loading && <button type="button" onClick={refreshConversations}>Refresh conversations</button>}
     </section>
   )
 

@@ -400,6 +400,12 @@
   color: #1264d8;
 }
 
+.statusConfirmed,
+.statusReadyforPickup {
+  background: #e8e1ff;
+  color: #5d48a4;
+}
+
 .statusOntheWay,
 .statusDelivered {
   background: #ddf2d6;

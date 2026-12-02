@@ -126,8 +126,8 @@ function App() {
             <Route path="favorites" element={<UserFavorites />} />
             <Route path="addresses" element={<UserAddresses />} />
           </Route>
-          <Route path="/messages" element={<Inbox />} />
-          <Route path="/messages/:conversationId" element={<Chat />} />
+          <Route path="/messages" element={<RequireAuth><Inbox /></RequireAuth>} />
+          <Route path="/messages/:conversationId" element={<RequireAuth><Chat /></RequireAuth>} />
           <Route path="/coming-soon" element={<ComingSoon />} />
         </Routes>
       </Suspense>

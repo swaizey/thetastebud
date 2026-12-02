@@ -123,6 +123,12 @@
   color: #1264d8;
 }
 
+.statusConfirmed,
+.statusReadyforPickup {
+  background: #e8e1ff;
+  color: #5d48a4;
+}
+
 .statusOntheWay,
 .statusDelivered {
   background: #ddf2d6;
@@ -329,6 +335,14 @@
   font-size: 0.68rem;
 }
 
+.itemImageFallback {
+  display: block;
+  width: 58px;
+  height: 48px;
+  border-radius: 9px;
+  background: #ffe8e0;
+}
+
 .orderItem > img {
   width: 56px;
   height: 48px;
@@ -410,7 +424,7 @@
 
 .statusTimeline {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   margin: 0.7rem 0 0.9rem;
   padding: 0;
   list-style: none;
@@ -503,6 +517,7 @@
 }
 
 .statusForm select,
+.statusForm textarea,
 .etaInputWrap {
   width: 100%;
   min-height: 38px;
@@ -515,6 +530,15 @@
 .statusForm select {
   padding: 0.45rem 0.65rem;
   font-size: 0.72rem;
+}
+
+.statusForm textarea {
+  min-height: 72px;
+  padding: 0.55rem 0.65rem;
+  background: #fffdfa;
+  color: #39262a;
+  font: inherit;
+  resize: vertical;
 }
 
 .etaInputWrap {

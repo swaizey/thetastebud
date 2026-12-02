@@ -360,6 +360,11 @@
   color: #d8403d;
 }
 
+.statusInactive {
+  background: #ffe0df;
+  color: #d8403d;
+}
+
 .rowActions {
   display: flex;
   align-items: center;
@@ -367,6 +372,7 @@
 }
 
 .rowActions button,
+.rowActions a,
 .modalHeading > button {
   display: grid;
   width: 32px;
@@ -377,6 +383,10 @@
   background: #fff5f1;
   color: #7c3023;
   cursor: pointer;
+}
+
+.rowActions a {
+  color: #7c3023;
 }
 
 .rowActions button:hover,

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { createConversation } from '../../utils/messageStorage.js'
+import { useAuth } from '../../context/AuthContext.jsx'
+import { apiRequest } from '../../utils/api'
 import styles from './Contact.module.css'
 import caterer from '../../assets/caterer.png'
 import buffet from '../../assets/dishes-optimized.jpg'
@@ -67,26 +68,45 @@ function ContactIcon({ name }) {
 
 function Contact() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [submitError, setSubmitError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const name = String(formData.get('name') || '').trim()
-    const email = String(formData.get('email') || '').trim()
-    const subject = String(formData.get('subject') || '')
-    const message = String(formData.get('message') || '').trim()
-
-    if (name.length < 2 || message.length < 5) {
-      setSubmitError('Enter your name and a message of at least 5 characters.')
+    if (!user) {
+      setSubmitError('Sign in to start a support conversation.')
       return
     }
 
+    const formData = new FormData(event.currentTarget)
+    const subject = String(formData.get('subject') || '').trim()
+    const message = String(formData.get('message') || '').trim()
+
+    if (!subject || message.length < 5) {
+      setSubmitError('Choose a subject and enter a message of at least 5 characters.')
+      return
+    }
+
+    setIsSubmitting(true)
+    setSubmitError('')
     try {
-      const conversation = createConversation({ name, email, subject, message })
+      const response = await apiRequest('/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ subject }),
+      })
+      const conversation = response.data
+      if (!conversation?.id) throw new Error('The support conversation could not be created.')
+
+      await apiRequest(`/conversations/${conversation.id}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ body: message }),
+      })
       navigate(`/messages/${conversation.id}`)
-    } catch (error) {
-      setSubmitError(error instanceof Error ? 'Your message could not be saved. Please try again.' : 'An unexpected error occurred.')
+    } catch (requestError) {
+      setSubmitError(requestError.message || 'Your message could not be sent. Please try again.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -140,18 +160,15 @@ function Contact() {
           <p className={styles.sectionEyebrow}>Send us a message</p>
           <h2>Drop Us a Message</h2>
           <p className={styles.formIntro}>
-            Have a question, special request, or feedback? Fill out the form below to start a
-            conversation with our support team.
+            Have a question, special request, or feedback? Sign in to start a conversation with
+            our support team.
           </p>
+          {!user && (
+            <p className={styles.formError}>
+              <Link to="/login" state={{ from: '/contact' }}>Sign in</Link> or <Link to="/register">create an account</Link> to message support.
+            </p>
+          )}
           <form className={styles.contactForm} onSubmit={handleSubmit} onChange={() => setSubmitError('')}>
-            <label>
-              <span className={styles.srOnly}>Your name</span>
-              <input name="name" type="text" placeholder="Your Name *" autoComplete="name" minLength={2} maxLength={100} required />
-            </label>
-            <label>
-              <span className={styles.srOnly}>Your email</span>
-              <input name="email" type="email" placeholder="Your Email *" autoComplete="email" maxLength={254} required />
-            </label>
             <label className={styles.subjectField}>
               <span className={styles.srOnly}>Subject</span>
               <select name="subject" defaultValue="" required>
@@ -167,12 +184,12 @@ function Contact() {
               <textarea name="message" placeholder="Your Message *" rows="4" minLength={5} maxLength={2000} required />
             </label>
             {submitError && <p className={styles.formError} role="alert">{submitError}</p>}
-            <button type="submit">
+            <button type="submit" disabled={!user || isSubmitting}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m22 2-7 20-4-9-9-4z" />
                 <path d="M22 2 11 13" />
               </svg>
-              Send Message <span aria-hidden="true">→</span>
+              {isSubmitting ? 'Sending…' : 'Send Message'} <span aria-hidden="true">→</span>
             </button>
           </form>
         </div>

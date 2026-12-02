@@ -1,9 +1,4 @@
-const configuredApiOrigin = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '')
-export const apiBaseUrl = configuredApiOrigin
-  ? `${configuredApiOrigin}/api/v1`
-  : import.meta.env.DEV
-    ? '/api/v1'
-    : 'https://api.thetastebudbyjoy.ng/api/v1'
+export const apiBaseUrl = 'https://api.thetastebudbyjoy.ng/api/v1'
 
 export async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers)
@@ -32,4 +27,26 @@ export async function apiRequest(path, options = {}) {
   }
 
   return payload
+}
+
+export async function apiRequestAll(path) {
+  const pageSize = 100
+  const records = []
+
+  for (let offset = 0; ; offset += pageSize) {
+    if (offset > 1_000_000) {
+      throw new Error(`The API pagination limit was exceeded while loading ${path}.`)
+    }
+
+    const separator = path.includes('?') ? '&' : '?'
+    const response = await apiRequest(
+      `${path}${separator}limit=${pageSize}&offset=${offset}`,
+    )
+    if (!Array.isArray(response.data)) {
+      throw new TypeError(`The API returned an invalid list for ${path}.`)
+    }
+
+    records.push(...response.data)
+    if (response.data.length < pageSize) return records
+  }
 }

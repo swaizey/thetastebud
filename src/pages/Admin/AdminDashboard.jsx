@@ -1,59 +1,81 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './AdminDashboard.module.css'
-import jollof from '../../assets/partyjollof.png'
-import friedRice from '../../assets/agoyinspecial.png'
-import noodles from '../../assets/plainpasta.png'
-import customerOne from '../../assets/customer.png'
-import customerTwo from '../../assets/customer2.png'
-import customerThree from '../../assets/story-ken.jpg'
-import customerFour from '../../assets/ceo.png'
+import { apiRequest, apiRequestAll } from '../../utils/api'
 
-const metrics = [
-  { label: 'Total Users', value: '1,248', icon: 'users', color: 'peach', id: 'users' },
-  { label: 'Total Orders', value: '892', icon: 'cart', color: 'green' },
-  { label: 'Total Sales', value: '₦2,450,000', icon: 'naira', color: 'yellow' },
-  { label: 'Avg Rating', value: '4.8', icon: 'star', color: 'pink' },
+const orderStatusCards = [
+  { label: 'Pending', status: 'pending', icon: 'clock', color: 'peach' },
+  { label: 'Confirmed', status: 'confirmed', icon: 'check', color: 'green' },
+  { label: 'Preparing', status: 'preparing', icon: 'chef', color: 'blue' },
+  { label: 'Ready / on the way', statuses: ['ready_for_pickup', 'on_the_way'], icon: 'delivery', color: 'green' },
+  { label: 'Delivered', status: 'delivered', icon: 'check', color: 'green' },
+  { label: 'Cancelled', status: 'cancelled', icon: 'close', color: 'red' },
 ]
 
-const orderStatuses = [
-  { label: 'Pending', value: '48', icon: 'clock', color: 'peach' },
-  { label: 'Preparing', value: '72', icon: 'chef', color: 'blue' },
-  { label: 'On the Way', value: '110', icon: 'delivery', color: 'green' },
-  { label: 'Delivered', value: '620', icon: 'check', color: 'green' },
-  { label: 'Cancelled', value: '42', icon: 'close', color: 'red' },
-  { label: 'Till Delivery', value: '2.6 days', icon: 'calendar', color: 'purple' },
-]
+function formatCurrency(minor, currency = 'NGN') {
+  return new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).format(Number(minor || 0) / 100)
+}
 
-const menuItems = [
-  { name: 'Jollof Rice with Chicken', price: '₦5,000', orders: '245', likes: '128', image: jollof },
-  { name: 'Fried Rice with Fish', price: '₦6,000', orders: '187', likes: '97', image: friedRice },
-  { name: 'Noodles', price: '₦4,000', orders: '120', likes: '74', image: noodles },
-]
+function getDateString(date) {
+  return date.toISOString().slice(0, 10)
+}
 
-const recentOrders = [
-  { name: 'Blessing Okafor', id: 'TB10456', status: 'On the Way', ago: '2h ago', image: customerOne },
-  { name: 'Emeka Nwosu', id: 'TB10455', status: 'Preparing', ago: '3h ago', image: customerTwo },
-  { name: 'Chisom Peter', id: 'TB10454', status: 'Delivered', ago: '4h ago', image: customerThree },
-  { name: 'Ngozi Martins', id: 'TB10453', status: 'Pending', ago: '5h ago', image: customerFour },
-]
+function getSalesChartData(report, period) {
+  const amounts = new Map(report.map(({ day, gross_minor }) => [day, Number(gross_minor || 0) / 100]))
+  const today = new Date()
+  const buckets = []
 
-const weeklySales = [
-  { day: 'Mon', height: 43 },
-  { day: 'Tue', height: 65 },
-  { day: 'Wed', height: 52 },
-  { day: 'Thu', height: 34 },
-  { day: 'Fri', height: 62 },
-  { day: 'Sat', height: 87 },
-  { day: 'Sun', height: 65 },
-]
+  if (period === 'weekly') {
+    for (let daysAgo = 6; daysAgo >= 0; daysAgo -= 1) {
+      const date = new Date(today)
+      date.setUTCDate(date.getUTCDate() - daysAgo)
+      const key = getDateString(date)
+      buckets.push({
+        day: date.toLocaleDateString('en-NG', { weekday: 'short', timeZone: 'UTC' }),
+        value: amounts.get(key) || 0,
+      })
+    }
+  } else {
+    const weeksInMonth = Math.ceil(today.getUTCDate() / 7)
+    for (let week = 0; week < weeksInMonth; week += 1) {
+      buckets.push({ day: `Wk ${week + 1}`, value: 0 })
+    }
+    report.forEach(({ day, gross_minor }) => {
+      const week = Math.floor((Number(day.slice(8, 10)) - 1) / 7)
+      if (buckets[week]) buckets[week].value += Number(gross_minor || 0) / 100
+    })
+  }
 
-const monthlySales = [
-  { day: 'Wk 1', height: 42 },
-  { day: 'Wk 2', height: 58 },
-  { day: 'Wk 3', height: 72 },
-  { day: 'Wk 4', height: 88 },
-]
+  const maximum = Math.max(1, ...buckets.map(({ value }) => value))
+  return buckets.map(({ day, value }) => ({
+    day,
+    height: Math.max(3, Math.round((value / maximum) * 100)),
+  }))
+}
+
+function orderStatusLabel(status) {
+  return ({
+    pending: 'Pending',
+    confirmed: 'Confirmed',
+    preparing: 'Preparing',
+    ready_for_pickup: 'Ready',
+    on_the_way: 'On the Way',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled',
+  })[status] || status
+}
+
+function timeSince(date) {
+  const hours = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 3_600_000))
+  if (hours < 1) return 'Just now'
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  return `${days}d ago`
+}
 
 function DashboardIcon({ name }) {
   const paths = {
@@ -89,10 +111,91 @@ function DashboardIcon({ name }) {
 
 function AdminDashboard() {
   const [period, setPeriod] = useState('weekly')
-  const sales = period === 'weekly' ? weeklySales : monthlySales
+  const [dashboard, setDashboard] = useState(null)
+  const [orders, setOrders] = useState([])
+  const [menuItems, setMenuItems] = useState([])
+  const [sales, setSales] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const fetchDashboardData = useCallback(async () => {
+    const today = new Date()
+    const from = new Date(today)
+    if (period === 'weekly') from.setUTCDate(from.getUTCDate() - 6)
+    else from.setUTCDate(1)
+    const params = `?from=${getDateString(from)}&to=${getDateString(today)}`
+    const [dashboardResponse, orderRecords, menuRecords, salesResponse] = await Promise.all([
+      apiRequest('/admin/dashboard'),
+      apiRequestAll('/admin/orders'),
+      apiRequestAll('/admin/menu/items'),
+      apiRequest(`/admin/reports/sales${params}`),
+    ])
+    return {
+      dashboard: dashboardResponse.data,
+      orders: orderRecords,
+      menuItems: menuRecords,
+      sales: getSalesChartData(salesResponse.data, period),
+    }
+  }, [period])
+
+  useEffect(() => {
+    let active = true
+    fetchDashboardData()
+      .then((result) => {
+        if (!active) return
+        setDashboard(result.dashboard)
+        setOrders(result.orders)
+        setMenuItems(result.menuItems)
+        setSales(result.sales)
+        setError('')
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || 'Unable to load current dashboard data.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [fetchDashboardData])
+
+  const refreshDashboard = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchDashboardData()
+      setDashboard(result.dashboard)
+      setOrders(result.orders)
+      setMenuItems(result.menuItems)
+      setSales(result.sales)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load current dashboard data.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const metrics = dashboard ? [
+    { label: 'Active Users', value: Number(dashboard.activeUsers).toLocaleString('en-NG'), icon: 'users', color: 'peach', id: 'users' },
+    { label: 'Total Orders', value: Number(dashboard.orders?.total || 0).toLocaleString('en-NG'), icon: 'cart', color: 'green' },
+    { label: 'Confirmed Sales (30d)', value: formatCurrency(dashboard.confirmedSales30d?.total_minor, dashboard.currency), icon: 'naira', color: 'yellow' },
+    { label: 'Outstanding Payments', value: Number(dashboard.outstandingPayments || 0).toLocaleString('en-NG'), icon: 'document', color: 'pink' },
+  ] : []
+  const orderStatuses = orderStatusCards.map((card) => ({
+    ...card,
+    value: orders.filter((order) => card.statuses
+      ? card.statuses.includes(order.status)
+      : order.status === card.status).length.toLocaleString('en-NG'),
+  }))
+  const topMenuItems = [...menuItems]
+    .sort((first, second) => Number(second.order_count) - Number(first.order_count))
+    .slice(0, 3)
+  const recentOrders = orders.slice(0, 4)
 
   return (
     <main className={styles.dashboardContent} id="dashboard" aria-label="Dashboard overview">
+      {error && <p role="alert">{error}</p>}
+      {loading && <p role="status">Loading current production data…</p>}
+      <button type="button" onClick={refreshDashboard} disabled={loading}>Refresh data</button>
       <section className={styles.metrics} aria-label="Key metrics">
           {metrics.map(({ label, value, icon, color, id }) => (
             <article className={styles.metricCard} id={id} key={label}>
@@ -167,19 +270,22 @@ function AdminDashboard() {
             <div className={styles.tableWrap}>
               <table>
                 <thead>
-                  <tr><th>Image</th><th>Title</th><th>Price</th><th>Orders</th><th>Likes</th><th>Action</th></tr>
+                  <tr><th>Image</th><th>Title</th><th>Price</th><th>Orders</th><th>Visibility</th><th>Action</th></tr>
                 </thead>
                 <tbody>
-                  {menuItems.map(({ name, price, orders, likes, image }) => (
-                    <tr key={name}>
-                      <td><img className={styles.dishImage} src={image} alt="" /></td>
-                      <td className={styles.dishName}>{name}</td>
-                      <td><strong>{price}</strong></td>
-                      <td>{orders}</td>
-                      <td><span className={styles.likes}><span aria-hidden="true">♥</span> {likes}</span></td>
-                      <td><button className={styles.moreButton} type="button" aria-label={`More actions for ${name}`}><DashboardIcon name="more" /></button></td>
+                  {topMenuItems.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.image_url
+                        ? <img className={styles.dishImage} src={item.image_url} alt="" />
+                        : <span className={styles.dishImage} aria-hidden="true" />}</td>
+                      <td className={styles.dishName}>{item.name}</td>
+                      <td><strong>{formatCurrency(item.price_minor, dashboard?.currency)}</strong></td>
+                      <td>{Number(item.order_count || 0).toLocaleString('en-NG')}</td>
+                      <td>{item.is_published ? 'Published' : 'Unpublished'}</td>
+                      <td><Link className={styles.moreButton} to="/admin/menu" aria-label={`Manage ${item.name}`}><DashboardIcon name="more" /></Link></td>
                     </tr>
                   ))}
+                  {!loading && topMenuItems.length === 0 && <tr><td colSpan="6">No menu items found.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -191,17 +297,22 @@ function AdminDashboard() {
               <Link to="/admin/orders">View All <DashboardIcon name="arrow" /></Link>
             </div>
             <ul className={styles.recentList}>
-              {recentOrders.map(({ name, id, status, ago, image }) => (
-                <li className={styles.recentOrder} key={id}>
-                  <img src={image} alt="" />
+              {recentOrders.map((order) => {
+                const customer = order.customer_name || 'Customer'
+                const status = orderStatusLabel(order.status)
+                return <li className={styles.recentOrder} key={order.id}>
+                  <span className={styles.recentAvatarFallback} aria-hidden="true">
+                    {customer.split(' ').map((part) => part[0]).slice(0, 2).join('')}
+                  </span>
                   <div className={styles.customerInfo}>
-                    <strong>{name}</strong>
-                    <span>#{id}</span>
+                    <strong>{customer}</strong>
+                    <span>#{order.order_number}</span>
                   </div>
                   <span className={`${styles.orderBadge} ${styles[`badge${status.replaceAll(' ', '')}`]}`}>{status}</span>
-                  <time>{ago}</time>
+                  <time>{timeSince(order.created_at)}</time>
                 </li>
-              ))}
+              })}
+              {!loading && recentOrders.length === 0 && <li>No recent orders found.</li>}
             </ul>
           </section>
         </div>

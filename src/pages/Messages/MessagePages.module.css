@@ -54,7 +54,7 @@
 
 .conversationItem {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) 18px;
+  grid-template-columns: 42px minmax(0, 1fr) auto 18px;
   align-items: center;
   gap: 0.7rem;
   padding: 0.85rem 0.2rem;
@@ -135,6 +135,19 @@
 .conversationArrow {
   color: #a84728;
   font-size: 1rem;
+}
+
+.unreadCount {
+  display: grid;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #a84728;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
 }
 
 .emptyInbox {
@@ -314,6 +327,77 @@
   gap: 0.35rem;
   padding: 0.8rem;
   border-top: 1px solid #f1e5df;
+}
+
+.formError {
+  padding: 0.65rem 0.8rem;
+  color: #a52e2e;
+  font-size: 0.75rem;
+}
+
+.selectedAttachment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #f1e2dc;
+  border-radius: 9px;
+  background: #fffaf7;
+  color: #604d50;
+  font-size: 0.7rem;
+}
+
+.selectedAttachment span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectedAttachment button {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #94452e;
+  cursor: pointer;
+  font: inherit;
+}
+
+.replyActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.replyActions > span {
+  margin-right: auto;
+  color: #71595b;
+  font-size: 0.67rem;
+}
+
+.replyActions button {
+  min-height: 36px;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #e8d8d1;
+  border-radius: 9px;
+  background: #fff;
+  color: #604d50;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.replyActions button[type="submit"] {
+  border-color: #ff9b76;
+  background: #ff9b76;
+  color: #351c15;
+}
+
+.replyActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .replyControls {
@@ -576,7 +660,7 @@
   }
 
   .conversationItem {
-    grid-template-columns: 36px minmax(0, 1fr) 14px;
+    grid-template-columns: 36px minmax(0, 1fr) auto 14px;
     gap: 0.5rem;
   }
 

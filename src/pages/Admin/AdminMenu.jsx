@@ -1,37 +1,19 @@
-import { useMemo, useRef, useState } from 'react'
-import { menuProducts as catalogProducts } from '../../data/menuProducts'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import styles from './AdminMenu.module.css'
+import { apiRequest, apiRequestAll } from '../../utils/api'
 
 const pageSize = 6
-const productInsights = {
-  'agoyin-special': { likes: 128, orders: 245, available: true },
-  'ewa-agoyin': { likes: 97, orders: 187, available: true },
-  'fried-plantain': { likes: 74, orders: 120, available: true },
-  'pasta-special': { likes: 62, orders: 98, available: true },
-  'plain-pasta': { likes: 51, orders: 87, available: false },
-  'grilled-chicken': { likes: 45, orders: 73, available: true },
-  'beef-steak': { likes: 42, orders: 68, available: true },
-  'grilled-fish': { likes: 39, orders: 64, available: true },
-  'grilled-pork': { likes: 34, orders: 56, available: true },
-  'spring-rolls': { likes: 29, orders: 48, available: true },
-  'chocolate-cookies': { likes: 26, orders: 42, available: true },
-  chapman: { likes: 22, orders: 39, available: true },
-  cheesecake: { likes: 19, orders: 32, available: true },
-}
-
-const initialItems = catalogProducts.map((product) => ({
-  ...product,
-  ...(productInsights[product.id] || { likes: 0, orders: 0, available: true }),
-}))
-
 const emptyDraft = {
   name: '',
   description: '',
-  category: 'Local Favorites',
+  categoryId: '',
   price: '',
-  imageId: catalogProducts[0].id,
-  image: '',
+  imageMediaId: null,
+  imageUrl: '',
+  imagePreview: '',
+  imageFile: null,
   available: true,
+  published: true,
 }
 
 function MenuIcon({ name }) {
@@ -61,6 +43,7 @@ function MenuIcon({ name }) {
 function MenuItemModal({
   modal,
   draft,
+  categories,
   setDraft,
   onClose,
   onSave,
@@ -70,9 +53,11 @@ function MenuItemModal({
   formError,
   onFormChange,
   isReadingImage,
+  saving,
 }) {
   const imageInputRef = useRef(null)
-  const selectedImage = draft.image || catalogProducts.find((product) => product.id === draft.imageId)?.image
+  const selectedImage = draft.imagePreview || draft.imageUrl
+  const categoryChoices = categories.filter((category) => Number(category.is_active) === 1)
 
   return (
     <div className={styles.modalBackdrop} onMouseDown={(event) => {
@@ -81,7 +66,7 @@ function MenuItemModal({
       <section className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="menu-modal-title">
         <div className={styles.modalHeading}>
           <h2 id="menu-modal-title">
-            {modal.type === 'add' ? 'Add Menu Item' : modal.type === 'edit' ? 'Edit Menu Item' : 'Delete Menu Item'}
+            {modal.type === 'add' ? 'Add Menu Item' : modal.type === 'edit' ? 'Edit Menu Item' : 'Archive Menu Item'}
           </h2>
           <button type="button" aria-label="Close dialog" onClick={onClose}><MenuIcon name="close" /></button>
         </div>
@@ -96,28 +81,22 @@ function MenuItemModal({
             </label>
             <div className={styles.formColumns}>
               <label>Category
-                <select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
-                  {['Local Favorites', 'Swallows', 'Pasta', 'Grills', 'Snacks & Drinks'].map((category) => (
-                    <option key={category}>{category}</option>
+                <select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}>
+                    {categoryChoices.map((category) => (
+                      <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
                 </select>
               </label>
               <label>Price (₦)
-                <input required min="0" max="1000000000" step="100" type="number" inputMode="decimal" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
+                <input required min="1" max="1000000" step="100" type="number" inputMode="decimal" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
               </label>
             </div>
             <div className={styles.photoField}>
               <span>Photo</span>
               <div className={styles.imageChoices}>
-                <span className={styles.photoSelect}>
-                  <img src={selectedImage} alt="" />
-                  <select
-                    value={draft.imageId}
-                    onChange={(event) => setDraft({ ...draft, imageId: event.target.value, image: '' })}
-                  >
-                    {catalogProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
-                  </select>
-                </span>
+                {selectedImage
+                  ? <img className={styles.itemImage} src={selectedImage} alt="" />
+                  : <span className={styles.imagePlaceholder} aria-hidden="true" />}
                 <button
                   className={styles.uploadImageButton}
                   type="button"
@@ -144,10 +123,14 @@ function MenuItemModal({
               <input type="checkbox" checked={draft.available} onChange={(event) => setDraft({ ...draft, available: event.target.checked })} />
               Available to order
             </label>
+            <label className={styles.stockToggle}>
+              <input type="checkbox" checked={draft.published} onChange={(event) => setDraft({ ...draft, published: event.target.checked })} />
+              Published on the customer menu
+            </label>
             <div className={styles.modalActions}>
               <button className={styles.cancelButton} type="button" onClick={onClose}>Cancel</button>
-              <button className={styles.primaryButton} type="submit" disabled={isReadingImage}>
-                {isReadingImage ? 'Loading image…' : modal.type === 'add' ? 'Add Item' : 'Save Changes'}
+              <button className={styles.primaryButton} type="submit" disabled={isReadingImage || saving}>
+                {isReadingImage ? 'Loading image…' : saving ? 'Saving…' : modal.type === 'add' ? 'Add Item' : 'Save Changes'}
               </button>
             </div>
           </form>
@@ -155,10 +138,11 @@ function MenuItemModal({
 
         {modal.type === 'delete' && (
           <div className={styles.deleteConfirmation}>
-            <p>Delete <strong>{modal.item.name}</strong> from your menu? This action cannot be undone.</p>
+            <p>Archive <strong>{modal.item.name}</strong>? This removes it from the customer menu without deleting its order history.</p>
+            {formError && <p className={styles.formError} role="alert">{formError}</p>}
             <div className={styles.modalActions}>
               <button className={styles.cancelButton} type="button" onClick={onClose}>Cancel</button>
-              <button className={styles.deleteButton} type="button" onClick={onDelete}>Delete Item</button>
+              <button className={styles.deleteButton} type="button" onClick={onDelete} disabled={saving}>{saving ? 'Archiving…' : 'Archive Item'}</button>
             </div>
           </div>
         )}
@@ -168,7 +152,11 @@ function MenuItemModal({
 }
 
 function AdminMenu() {
-  const [items, setItems] = useState(initialItems)
+  const [items, setItems] = useState([])
+  const [categories, setCategories] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [requestError, setRequestError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('All Categories')
   const [sortBy, setSortBy] = useState('Popular')
@@ -180,6 +168,61 @@ function AdminMenu() {
   const [formError, setFormError] = useState('')
   const [isReadingImage, setIsReadingImage] = useState(false)
   const imageReaderRef = useRef(null)
+
+  const fetchMenu = useCallback(async () => {
+    const [menuItems, categoryResponse] = await Promise.all([
+      apiRequestAll('/admin/menu/items'),
+      apiRequest('/admin/menu/categories'),
+    ])
+    return {
+      items: menuItems.map((item) => ({
+        ...item,
+        categoryId: item.category_id,
+        price: Number(item.price_minor || 0) / 100,
+        imageUrl: item.image_url,
+        imageMediaId: item.image_media_id,
+        available: Number(item.is_available) === 1,
+        published: Number(item.is_published) === 1,
+        featured: Number(item.is_featured) === 1,
+        orders: Number(item.order_count || 0),
+        createdAt: Date.parse(item.created_at),
+        description: item.description || '',
+      })),
+      categories: categoryResponse.data,
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchMenu()
+      .then((result) => {
+        if (!active) return
+        setItems(result.items)
+        setCategories(result.categories)
+        setRequestError('')
+      })
+      .catch((error) => {
+        if (active) setRequestError(error.message || 'Unable to load current menu data.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [fetchMenu])
+
+  const refreshMenu = async () => {
+    setLoading(true)
+    setRequestError('')
+    try {
+      const result = await fetchMenu()
+      setItems(result.items)
+      setCategories(result.categories)
+    } catch (error) {
+      setRequestError(error.message || 'Unable to load current menu data.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -211,7 +254,10 @@ function AdminMenu() {
     setImageError('')
     setFormError('')
     setIsReadingImage(false)
-    setDraft(emptyDraft)
+    setDraft({
+      ...emptyDraft,
+      categoryId: categories.find((category) => Number(category.is_active) === 1)?.id || '',
+    })
     setModal({ type: 'add' })
   }
 
@@ -224,11 +270,14 @@ function AdminMenu() {
     setDraft({
       name: item.name,
       description: item.description,
-      category: item.category,
+      categoryId: categories.find((category) => Number(category.is_active) === 1)?.id || item.categoryId,
       price: String(item.price),
-      imageId: catalogProducts.find((product) => product.image === item.image)?.id || catalogProducts[0].id,
-      image: item.image,
+      imageMediaId: item.imageMediaId,
+      imageUrl: item.imageUrl,
+      imagePreview: '',
+      imageFile: null,
       available: item.available,
+      published: item.published,
     })
     setModal({ type: 'edit', item })
   }
@@ -269,7 +318,11 @@ function AdminMenu() {
       if (typeof reader.result !== 'string') {
         setImageError('The selected image could not be loaded.')
       } else {
-        setDraft((current) => ({ ...current, imageId: '', image: reader.result }))
+        setDraft((current) => ({
+          ...current,
+          imagePreview: reader.result,
+          imageFile: file,
+        }))
       }
 
       imageReaderRef.current = null
@@ -284,52 +337,90 @@ function AdminMenu() {
     reader.readAsDataURL(file)
   }
 
-  const saveItem = (event) => {
+  const saveItem = async (event) => {
     event.preventDefault()
     if (isReadingImage) return
 
     const name = draft.name.trim()
     const description = draft.description.trim()
     const price = Number(draft.price)
-    if (name.length < 2 || description.length < 5 || !draft.price.trim() || !Number.isFinite(price) || price < 0) {
-      setFormError('Enter a name, description, and valid non-negative price.')
+    if (name.length < 2 || description.length < 5 || !draft.price.trim() || !Number.isFinite(price) || price <= 0) {
+      setFormError('Enter a name, description, and valid positive price.')
+      return
+    }
+    if (price > 1_000_000) {
+      setFormError('Price cannot exceed ₦1,000,000.')
       return
     }
 
-    const selectedProduct = catalogProducts.find((product) => product.id === draft.imageId)
-    const isNewItem = modal.type === 'add'
-    const nextItem = {
-      id: modal.type === 'edit' ? modal.item.id : `admin-${Date.now()}`,
-      createdAt: isNewItem ? Date.now() : modal.item.createdAt,
-      name,
-      description,
-      category: draft.category,
-      price,
-      image: draft.image || selectedProduct?.image || catalogProducts[0].image,
-      likes: modal.type === 'edit' ? modal.item.likes : 0,
-      orders: modal.type === 'edit' ? modal.item.orders : 0,
-      available: draft.available,
+    if (!draft.categoryId) {
+      setFormError('Choose an active menu category.')
+      return
     }
 
-    if (modal.type === 'edit') {
-      setItems((current) => current.map((item) => item.id === modal.item.id ? nextItem : item))
-    } else {
-      setItems((current) => [nextItem, ...current])
+    setSaving(true)
+    setFormError('')
+    try {
+      let imageMediaId = draft.imageMediaId
+      if (draft.imageFile) {
+        const media = await apiRequest('/admin/media/menu', {
+          method: 'POST',
+          headers: { 'Content-Type': draft.imageFile.type },
+          body: draft.imageFile,
+        })
+        imageMediaId = media.data.id
+      }
+
+      const payload = {
+        categoryId: draft.categoryId,
+        name,
+        description,
+        priceMinor: Math.round(price * 100),
+        imageMediaId: imageMediaId || null,
+        isAvailable: draft.available,
+        isPublished: draft.published,
+        isFeatured: modal.type === 'edit' ? modal.item.featured : false,
+      }
+      if (modal.type === 'edit') {
+        await apiRequest(`/admin/menu/items/${modal.item.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        })
+      } else {
+        await apiRequest('/admin/menu/items', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+      }
+
       setSortBy('Newest First')
       setPage(1)
+      closeModal()
+      await refreshMenu()
+    } catch (error) {
+      setFormError(error.message || 'Unable to save this menu item.')
+    } finally {
+      setSaving(false)
     }
-
-    closeModal()
   }
 
-  const deleteItem = () => {
-    setItems((current) => current.filter((item) => item.id !== modal.item.id))
-    setSelectedIds((current) => {
-      const next = new Set(current)
-      next.delete(modal.item.id)
-      return next
-    })
-    closeModal()
+  const deleteItem = async () => {
+    setSaving(true)
+    setFormError('')
+    try {
+      await apiRequest(`/admin/menu/items/${modal.item.id}`, { method: 'DELETE' })
+      setSelectedIds((current) => {
+        const next = new Set(current)
+        next.delete(modal.item.id)
+        return next
+      })
+      closeModal()
+      await refreshMenu()
+    } catch (error) {
+      setFormError(error.message || 'Unable to archive this menu item.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const toggleItem = (itemId) => {
@@ -351,9 +442,14 @@ function AdminMenu() {
   }
 
   const totalOrders = items.reduce((total, item) => total + item.orders, 0)
+  const availableItems = items.filter((item) => item.available).length
+  const publishedItems = items.filter((item) => item.published).length
 
   return (
     <main className={styles.menuPage}>
+      {requestError && <p role="alert">{requestError}</p>}
+      {loading && <p role="status">Loading current production menu…</p>}
+      <button type="button" onClick={refreshMenu} disabled={loading}>Refresh data</button>
       <section className={styles.menuMetrics} aria-label="Menu summary">
         <article className={styles.metricCard}>
           <span className={`${styles.metricIcon} ${styles.peach}`}><MenuIcon name="meal" /></span>
@@ -362,17 +458,17 @@ function AdminMenu() {
         </article>
         <article className={styles.metricCard}>
           <span className={`${styles.metricIcon} ${styles.pink}`}><MenuIcon name="heart" /></span>
-          <strong>4.8</strong><span>Avg. Likes</span>
+          <strong>{availableItems}</strong><span>Available Items</span>
           <MenuIcon name="heart" />
         </article>
         <article className={styles.metricCard}>
           <span className={`${styles.metricIcon} ${styles.yellow}`}><MenuIcon name="cart" /></span>
-          <strong>{Math.max(3428, totalOrders).toLocaleString('en-NG')}</strong><span>Total Orders</span>
+          <strong>{totalOrders.toLocaleString('en-NG')}</strong><span>Items Sold</span>
           <MenuIcon name="cart" />
         </article>
         <article className={styles.metricCard}>
           <span className={`${styles.metricIcon} ${styles.green}`}><MenuIcon name="sales" /></span>
-          <strong>₦1,247,500</strong><span>Total Sales</span>
+          <strong>{publishedItems}</strong><span>Published Items</span>
           <MenuIcon name="sales" />
         </article>
       </section>
@@ -402,8 +498,8 @@ function AdminMenu() {
               }}
             >
               <option>All Categories</option>
-              {['Local Favorites', 'Swallows', 'Pasta', 'Grills', 'Snacks & Drinks'].map((category) => (
-                <option key={category}>{category}</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.name}>{category.name}</option>
               ))}
             </select>
             <MenuIcon name="chevron" />
@@ -420,7 +516,7 @@ function AdminMenu() {
             </select>
             <MenuIcon name="chevron" />
           </label>
-          <button className={styles.addButton} type="button" onClick={openAdd}>
+          <button className={styles.addButton} type="button" onClick={openAdd} disabled={loading || !categories.some((category) => Number(category.is_active) === 1)}>
             <MenuIcon name="plus" /> Add Menu Item
           </button>
         </div>
@@ -441,7 +537,7 @@ function AdminMenu() {
                 <th scope="col">Title</th>
                 <th scope="col">Price</th>
                 <th scope="col">Info</th>
-                <th scope="col">Likes</th>
+                <th scope="col">Visibility</th>
                 <th scope="col">Orders</th>
                 <th scope="col">Status</th>
                 <th scope="col">Action</th>
@@ -451,11 +547,13 @@ function AdminMenu() {
               {visibleItems.map((item) => (
                 <tr className={selectedIds.has(item.id) ? styles.selectedRow : ''} key={item.id}>
                   <td><input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => toggleItem(item.id)} /></td>
-                  <td><img className={styles.itemImage} src={item.image} alt="" /></td>
+                  <td>{item.imageUrl
+                    ? <img className={styles.itemImage} src={item.imageUrl} alt="" />
+                    : <span className={styles.itemImagePlaceholder} aria-hidden="true" />}</td>
                   <td className={styles.itemName}>{item.name}</td>
-                  <td className={styles.price}>₦{item.price.toLocaleString('en-NG')}</td>
+                  <td className={styles.price}>{new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(item.price)}</td>
                   <td className={styles.description}>{item.description}</td>
-                  <td><span className={styles.likes}><span aria-hidden="true">♥</span> {item.likes}</span></td>
+                  <td>{item.published ? 'Published' : 'Unpublished'}</td>
                   <td><span className={styles.orders}><MenuIcon name="cart" /> {item.orders}</span></td>
                   <td>
                     <span className={`${styles.statusBadge} ${item.available ? styles.available : styles.outOfStock}`}>
@@ -513,6 +611,7 @@ function AdminMenu() {
         <MenuItemModal
           modal={modal}
           draft={draft}
+          categories={categories}
           setDraft={setDraft}
           onClose={closeModal}
           onSave={saveItem}
@@ -522,6 +621,7 @@ function AdminMenu() {
           formError={formError}
           onFormChange={() => setFormError('')}
           isReadingImage={isReadingImage}
+          saving={saving}
         />
       )}
     </main>

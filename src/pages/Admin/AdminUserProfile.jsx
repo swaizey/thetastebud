@@ -1,31 +1,7 @@
-import { useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import styles from './AdminUserProfile.module.css'
-import jollof from '../../assets/partyjollof.png'
-import friedRice from '../../assets/agoyinspecial.png'
-import noodles from '../../assets/plainpasta.png'
-import grilledChicken from '../../assets/chickenbrest.png'
-import plantainRice from '../../assets/plantainspecia.png'
-
-const recentOrders = [
-  { id: 'TB10472', item: 'Jollof Rice with Chicken', image: jollof, amount: 7500, date: 'Nov 15, 2026', time: '03:20 PM', status: 'Delivered' },
-  { id: 'TB10470', item: 'Fried Rice with Fish', image: friedRice, amount: 6000, date: 'Nov 14, 2026', time: '06:45 PM', status: 'Preparing' },
-  { id: 'TB10468', item: 'Noodles', image: noodles, amount: 4000, date: 'Nov 13, 2026', time: '01:30 PM', status: 'Delivered' },
-  { id: 'TB10465', item: 'Grilled Chicken', image: grilledChicken, amount: 7000, date: 'Nov 10, 2026', time: '04:15 PM', status: 'Pending' },
-  { id: 'TB10462', item: 'Fried Rice with Plantain', image: plantainRice, amount: 6500, date: 'Nov 08, 2026', time: '07:25 PM', status: 'Cancelled' },
-]
-
-const fallbackUser = {
-  id: 'TB10461',
-  name: 'Chinedu Ani',
-  phone: '0701 999 8888',
-  email: 'chinedu@gmail.com',
-  joinDate: 'Sep 28, 2025',
-  totalOrders: 10,
-  status: 'Active',
-  isPremium: false,
-  avatar: null,
-}
+import { apiRequest } from '../../utils/api'
 
 function ProfileIcon({ name }) {
   const paths = {
@@ -52,55 +28,131 @@ function ProfileIcon({ name }) {
   return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>
 }
 
-function formatAmount(amount) {
-  return `₦${amount.toLocaleString('en-NG')}`
+function formatAmount(minor, currency = 'NGN') {
+  return new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).format(Number(minor || 0) / 100)
+}
+
+function orderStatusLabel(status) {
+  return ({
+    pending: 'Pending',
+    confirmed: 'Confirmed',
+    preparing: 'Preparing',
+    ready_for_pickup: 'Ready',
+    on_the_way: 'On the Way',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled',
+  })[status] || status
 }
 
 function AdminUserProfile() {
-  const { state } = useLocation()
   const { userId } = useParams()
   const navigate = useNavigate()
-  const [user, setUser] = useState(state?.user || { ...fallbackUser, id: userId || fallbackUser.id })
-  const [editOpen, setEditOpen] = useState(false)
-  const [draft, setDraft] = useState({ name: user.name, phone: user.phone, email: user.email })
-  const [formError, setFormError] = useState('')
+  const [user, setUser] = useState(null)
+  const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const saveProfile = (event) => {
-    event.preventDefault()
-    const updatedProfile = {
-      ...draft,
-      name: draft.name.trim(),
-      phone: draft.phone.trim(),
-      email: draft.email.trim(),
+  const fetchProfile = useCallback(async () => {
+    const [profileResponse, orderResponse] = await Promise.all([
+      apiRequest(`/admin/users/${userId}`),
+      apiRequest(`/admin/users/${userId}/orders`),
+    ])
+    const record = profileResponse.data
+    return {
+      user: {
+        ...record,
+        name: record.full_name,
+        phone: record.phone || '—',
+        avatar: record.avatar_url,
+        isActive: Number(record.is_active) === 1,
+        status: Number(record.is_active) === 1 ? 'Active' : 'Inactive',
+        joinDate: new Date(record.created_at).toLocaleDateString('en-NG', { dateStyle: 'medium' }),
+        roles: record.roles.map(({ role_name }) => role_name),
+        totalOrders: Number(record.orderSummary?.order_count || 0),
+      },
+      orders: orderResponse.data,
     }
-    if (updatedProfile.name.length < 2 || updatedProfile.phone.length < 7 ||
-      !updatedProfile.email || updatedProfile.email.length > 254) {
-      setFormError('Enter a name, phone number, and valid email address.')
-      return
-    }
+  }, [userId])
 
-    setUser((current) => ({ ...current, ...updatedProfile }))
-    setEditOpen(false)
-    setFormError('')
+  useEffect(() => {
+    let active = true
+    fetchProfile()
+      .then((result) => {
+        if (!active) return
+        setUser(result.user)
+        setOrders(result.orders)
+        setError('')
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || 'Unable to load this user profile.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [fetchProfile])
+
+  const refreshProfile = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchProfile()
+      setUser(result.user)
+      setOrders(result.orders)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load this user profile.')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const toggleBlocked = () => {
-    setUser((current) => ({ ...current, status: current.status === 'Blocked' ? 'Active' : 'Blocked' }))
+  const updateActiveStatus = async () => {
+    if (!user) return
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest(`/admin/users/${user.id}/active`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: !user.isActive }),
+      })
+      await refreshProfile()
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to update this user.')
+    } finally {
+      setBusy(false)
+    }
   }
+
+  if (loading) {
+    return <main className={styles.profilePage}><p role="status">Loading current production user data…</p></main>
+  }
+  if (error || !user) {
+    return <main className={styles.profilePage}><p role="alert">{error || 'User was not found.'}</p></main>
+  }
+
+  const summary = user.orderSummary || {}
+  const recentOrders = orders.slice(0, 5)
+  const addresses = user.addresses || []
+  const initials = user.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()
 
   return (
     <main className={styles.profilePage}>
+      {error && <p role="alert">{error}</p>}
       <section className={styles.profileCard} aria-label={`${user.name} customer profile`}>
         <div className={styles.avatarWrap}>
           {user.avatar
             ? <img className={styles.avatar} src={user.avatar} alt="" />
-            : <span className={styles.avatarFallback} aria-label={`${user.name} avatar`}>{user.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span>}
-          <span className={styles.cameraBadge}><ProfileIcon name="camera" /></span>
+            : <span className={styles.avatarFallback} aria-label={`${user.name} avatar`}>{initials}</span>}
         </div>
         <h2>{user.name}</h2>
         <div className={styles.customerIdentity}>
           <strong>#{user.id}</strong>
-          <span className={`${styles.statusBadge} ${user.status === 'Blocked' ? styles.statusBlocked : styles.statusActive}`}>
+          <span className={`${styles.statusBadge} ${user.isActive ? styles.statusActive : styles.statusBlocked}`}>
             <span />{user.status}
           </span>
         </div>
@@ -112,17 +164,14 @@ function AdminUserProfile() {
         </dl>
 
         <div className={styles.profileStats}>
-          <div><span className={`${styles.statIcon} ${styles.peach}`}><ProfileIcon name="cart" /></span><span>Total Orders<strong>{user.totalOrders}</strong></span></div>
-          <div><span className={`${styles.statIcon} ${styles.orange}`}><ProfileIcon name="star" /></span><span>Avg. Rating<strong>4.8</strong></span></div>
-          <div><span className={`${styles.statIcon} ${styles.red}`}><ProfileIcon name="wallet" /></span><span>Total Spent<strong>{formatAmount(user.totalOrders * 14200)}</strong></span></div>
+          <div><span className={`${styles.statIcon} ${styles.peach}`}><ProfileIcon name="cart" /></span><span>Total Orders<strong>{user.totalOrders.toLocaleString('en-NG')}</strong></span></div>
+          <div><span className={`${styles.statIcon} ${styles.orange}`}><ProfileIcon name="star" /></span><span>Roles<strong>{user.roles.join(', ') || 'customer'}</strong></span></div>
+          <div><span className={`${styles.statIcon} ${styles.red}`}><ProfileIcon name="wallet" /></span><span>Total Spent<strong>{formatAmount(summary.total_spent_minor)}</strong></span></div>
         </div>
 
         <div className={styles.profileActions}>
-          <button className={styles.editButton} type="button" onClick={() => { setFormError(''); setEditOpen(true) }}>
-            <ProfileIcon name="edit" /> Edit Profile
-          </button>
-          <button className={styles.blockButton} type="button" onClick={toggleBlocked}>
-            <ProfileIcon name="lock" /> {user.status === 'Blocked' ? 'Unblock User' : 'Block User'}
+          <button className={styles.blockButton} type="button" onClick={updateActiveStatus} disabled={busy}>
+            <ProfileIcon name="lock" /> {busy ? 'Updating…' : user.isActive ? 'Deactivate User' : 'Activate User'}
           </button>
         </div>
       </section>
@@ -132,9 +181,9 @@ function AdminUserProfile() {
           <h2 className={styles.panelTitle} id="order-summary-title"><ProfileIcon name="chart" />Order Summary</h2>
           <div className={styles.summaryGrid}>
             <article className={styles.summaryCard}><span className={`${styles.summaryIcon} ${styles.peach}`}><ProfileIcon name="cart" /></span><strong>{user.totalOrders}</strong><span>Total Orders</span></article>
-            <article className={styles.summaryCard}><span className={`${styles.summaryIcon} ${styles.green}`}><ProfileIcon name="check" /></span><strong>8</strong><span>Delivered</span></article>
-            <article className={styles.summaryCard}><span className={`${styles.summaryIcon} ${styles.yellow}`}><ProfileIcon name="clock" /></span><strong>1</strong><span>Pending</span></article>
-            <article className={styles.summaryCard}><span className={`${styles.summaryIcon} ${styles.pink}`}><ProfileIcon name="close" /></span><strong>1</strong><span>Cancelled</span></article>
+            <article className={styles.summaryCard}><span className={`${styles.summaryIcon} ${styles.green}`}><ProfileIcon name="check" /></span><strong>{Number(summary.delivered_count || 0)}</strong><span>Delivered</span></article>
+            <article className={styles.summaryCard}><span className={`${styles.summaryIcon} ${styles.yellow}`}><ProfileIcon name="clock" /></span><strong>{Number(summary.active_count || 0)}</strong><span>Active</span></article>
+            <article className={styles.summaryCard}><span className={`${styles.summaryIcon} ${styles.pink}`}><ProfileIcon name="close" /></span><strong>{Number(summary.cancelled_count || 0)}</strong><span>Cancelled</span></article>
           </div>
         </section>
 
@@ -147,16 +196,19 @@ function AdminUserProfile() {
             <table className={styles.orderTable}>
               <thead><tr><th scope="col">Order ID</th><th scope="col">Items</th><th scope="col">Amount</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
               <tbody>
-                {recentOrders.map((order) => (
-                  <tr key={order.id}>
-                    <td><strong>#{order.id}</strong></td>
-                    <td><span className={styles.orderItem}><img src={order.image} alt="" /><span>{order.item}</span></span></td>
-                    <td>{formatAmount(order.amount)}</td>
-                    <td><time className={styles.orderDate}><span>{order.date}</span><small>{order.time}</small></time></td>
-                    <td><span className={`${styles.orderStatus} ${styles[`order${order.status.replace(' ', '')}`]}`}><span />{order.status}</span></td>
-                    <td><button className={styles.viewOrderButton} type="button" aria-label={`View order ${order.id}`} onClick={() => navigate('/admin/orders')}><ProfileIcon name="eye" /></button></td>
+                {recentOrders.map((order) => {
+                  const status = orderStatusLabel(order.status)
+                  const date = new Date(order.created_at)
+                  return <tr key={order.id}>
+                    <td><strong>#{order.order_number}</strong></td>
+                    <td><span className={styles.orderItem}>{order.item_names || `${order.item_count} items`}</span></td>
+                    <td>{formatAmount(order.total_minor)}</td>
+                    <td><time className={styles.orderDate}><span>{date.toLocaleDateString('en-NG', { dateStyle: 'medium' })}</span><small>{date.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}</small></time></td>
+                    <td><span className={`${styles.orderStatus} ${styles[`order${status.replaceAll(' ', '')}`]}`}><span />{status}</span></td>
+                    <td><button className={styles.viewOrderButton} type="button" aria-label={`View order ${order.order_number}`} onClick={() => navigate(`/admin/orders/${order.id}`)}><ProfileIcon name="eye" /></button></td>
                   </tr>
-                ))}
+                })}
+                {recentOrders.length === 0 && <tr><td colSpan="6">No orders found for this user.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -165,39 +217,20 @@ function AdminUserProfile() {
         <section className={`${styles.panel} ${styles.addressPanel}`} aria-labelledby="addresses-title">
           <div className={styles.addressHeading}>
             <h2 className={styles.panelTitle} id="addresses-title"><ProfileIcon name="pin" />Delivery Addresses</h2>
-            <button type="button" className={styles.manageAddressButton} onClick={() => document.getElementById('customer-address')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-              Manage Addresses <ProfileIcon name="arrow" />
+            <button type="button" className={styles.manageAddressButton} onClick={refreshProfile} disabled={loading}>
+              Refresh Profile <ProfileIcon name="arrow" />
             </button>
           </div>
-          <div className={styles.address} id="customer-address">
-            <ProfileIcon name="home" />
-            <p>123 Market Road, Onitsha, Anambra State<br />Lagos, Nigeria</p>
-          </div>
+          {addresses.length > 0
+            ? addresses.map((address) => (
+              <div className={styles.address} id={address.is_default ? 'customer-address' : undefined} key={address.id}>
+                <ProfileIcon name="home" />
+                <p><strong>{address.label || 'Saved address'}</strong><br />{[address.address_line, address.city, address.region].filter(Boolean).join(', ')}</p>
+              </div>
+            ))
+            : <div className={styles.address}><ProfileIcon name="home" /><p>No saved delivery addresses.</p></div>}
         </section>
       </div>
-
-      {editOpen && (
-        <div className={styles.modalBackdrop} onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setEditOpen(false)
-        }}>
-          <section className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="edit-profile-title">
-            <div className={styles.modalHeading}>
-              <h2 id="edit-profile-title">Edit Profile</h2>
-              <button type="button" aria-label="Close dialog" onClick={() => setEditOpen(false)}><ProfileIcon name="close" /></button>
-            </div>
-            <form className={styles.editForm} onSubmit={saveProfile} onChange={() => setFormError('')}>
-              <label>Name<input required minLength={2} maxLength={100} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
-              <label>Phone<input required type="tel" inputMode="tel" minLength={7} maxLength={24} value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} /></label>
-              <label>Email<input required type="email" autoComplete="email" maxLength={254} value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} /></label>
-              {formError && <p className={styles.formError} role="alert">{formError}</p>}
-              <div className={styles.modalActions}>
-                <button className={styles.cancelButton} type="button" onClick={() => setEditOpen(false)}>Cancel</button>
-                <button className={styles.saveButton} type="submit">Save Changes</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
     </main>
   )
 }

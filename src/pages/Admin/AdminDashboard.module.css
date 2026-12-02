@@ -643,6 +643,10 @@
   object-fit: cover;
 }
 
+.dishImage[aria-hidden='true'] {
+  background: #ffe8e0;
+}
+
 .dishName {
   max-width: 140px;
   overflow: hidden;
@@ -701,6 +705,18 @@
   object-fit: cover;
 }
 
+.recentAvatarFallback {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffe2d6;
+  color: #85422f;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
 .customerInfo {
   display: flex;
   flex-direction: column;
@@ -745,6 +761,17 @@
 .badgePending {
   background: #ffe7d0;
   color: #a9551a;
+}
+
+.badgeConfirmed,
+.badgeReady {
+  background: #e8e1ff;
+  color: #5d48a4;
+}
+
+.badgeCancelled {
+  background: #ffe1e1;
+  color: #a63434;
 }
 
 .recentOrder time {
