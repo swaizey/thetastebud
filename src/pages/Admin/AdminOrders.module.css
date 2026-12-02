@@ -114,6 +114,162 @@
   gap: 0.8rem;
 }
 
+.ticketHint {
+  margin: 0;
+  color: #806b6d;
+  font-size: 0.68rem;
+}
+
+.ticketBoard {
+  display: grid;
+  min-width: 0;
+  gap: 0.7rem;
+}
+
+.ticketGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.ticketCard {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #f1ddd5;
+  border-radius: 17px;
+  background:
+    linear-gradient(135deg, rgb(255 246 242 / 76%), transparent 58%),
+    rgb(255 252 250 / 96%);
+  box-shadow: 0 4px 12px rgb(88 36 25 / 5%);
+}
+
+.ticketHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px dashed #e8cfc5;
+}
+
+.ticketIdentity {
+  display: grid;
+  min-width: 0;
+  gap: 0.22rem;
+}
+
+.ticketIdentity > span,
+.ticketLabel,
+.ticketMetaItem > span,
+.ticketFooter > span {
+  color: #806b6d;
+  font-size: 0.65rem;
+}
+
+.ticketIdentity > strong {
+  overflow-wrap: anywhere;
+  color: #352328;
+  font-size: 0.9rem;
+}
+
+.statusButton {
+  flex: 0 0 auto;
+  margin: 0;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.statusButton:hover {
+  filter: saturate(1.15);
+  transform: translateY(-1px);
+}
+
+.statusButton:focus-visible {
+  outline: 2px solid #b75b10;
+  outline-offset: 2px;
+}
+
+.ticketCard .customerCell {
+  min-width: 0;
+}
+
+.ticketCard .customerCell strong {
+  overflow-wrap: anywhere;
+  font-size: 0.76rem;
+}
+
+.ticketCard .customerCell small {
+  font-size: 0.68rem;
+}
+
+.ticketItems {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  border-radius: 11px;
+  background: #fff6f2;
+}
+
+.ticketItems p {
+  margin: 0;
+  color: #49363a;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ticketMetadata {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.ticketMetaItem {
+  display: grid;
+  align-content: start;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.ticketMetaItem > strong {
+  color: #49363a;
+  font-size: 0.7rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.ticketFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed #e8cfc5;
+}
+
+.ticketFooter > strong {
+  color: #342126;
+  font-size: 1rem;
+}
+
+.ticketWhatsapp {
+  margin: -0.3rem 0 0;
+  color: #806b6d;
+  font-size: 0.65rem;
+}
+
+.ticketWhatsapp strong {
+  color: #49363a;
+  text-transform: capitalize;
+}
+
 .toolbar {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) 130px 130px auto;
@@ -215,96 +371,6 @@
   height: 18px;
 }
 
-.orderTableWrap {
-  min-width: 0;
-  overflow-x: auto;
-  border: 1px solid #f4e3de;
-  border-radius: 18px;
-  background: rgb(255 252 250 / 93%);
-  box-shadow: 0 5px 13px rgb(88 36 25 / 5%);
-}
-
-.orderTable {
-  width: 100%;
-  min-width: 920px;
-  border-collapse: collapse;
-  color: #39262a;
-  font-size: 0.68rem;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.orderTable thead {
-  background: #fff6f2;
-}
-
-.orderTable th {
-  height: 44px;
-  padding: 0.55rem 0.4rem;
-  color: #5e484b;
-  font-size: 0.65rem;
-  font-weight: 600;
-}
-
-.orderTable td {
-  height: 54px;
-  padding: 0.35rem 0.4rem;
-  border-bottom: 1px solid #f3e8e4;
-}
-
-.orderTable tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.orderTable th:first-child,
-.orderTable td:first-child {
-  width: 43px;
-  padding-left: 0.8rem;
-  text-align: center;
-}
-
-.orderTable input[type='checkbox'] {
-  width: 15px;
-  height: 15px;
-  accent-color: #ff7653;
-  cursor: pointer;
-}
-
-.selectedRow {
-  background: #fff8f4;
-}
-
-.orderId {
-  color: #352328;
-  font-weight: 700;
-}
-
-.orderId a {
-  border-radius: 4px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.orderId a:hover,
-.orderId a:focus-visible {
-  color: #c44a2b;
-  text-decoration: underline;
-}
-
-.orderId small {
-  display: block;
-  margin-top: 0.15rem;
-  color: #806b6d;
-  font-size: 0.58rem;
-  font-weight: 500;
-}
-
-.checkoutStatus {
-  color: #806b6d;
-  font-size: 0.62rem;
-  white-space: nowrap;
-}
-
 .customerCell {
   display: flex;
   align-items: center;
@@ -344,36 +410,6 @@
 .customerCell small {
   color: #806b6d;
   font-size: 0.59rem;
-}
-
-.itemImages {
-  display: flex;
-  align-items: center;
-  gap: 0.22rem;
-}
-
-.itemImages img {
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
-  object-fit: cover;
-}
-
-.itemImages > span {
-  display: grid;
-  min-width: 27px;
-  height: 27px;
-  padding: 0 0.25rem;
-  place-items: center;
-  border: 1px solid #f4dfd8;
-  border-radius: 8px;
-  color: #66494b;
-  font-size: 0.63rem;
-}
-
-.amount {
-  color: #342126;
-  font-weight: 700;
 }
 
 .orderDate {
@@ -431,87 +467,9 @@
   color: #d8403d;
 }
 
-.eta {
-  color: #594548;
-}
-
-.rowActions {
-  display: flex;
-  align-items: center;
-  gap: 0.32rem;
-}
-
-.rowActions > button,
-.actionMenuWrap > button {
-  display: grid;
-  width: 33px;
-  height: 33px;
-  place-items: center;
-  border: 1px solid #f3e5e0;
-  border-radius: 50%;
-  background: #fff5f1;
-  color: #7c3023;
-  cursor: pointer;
-}
-
-.rowActions > button:hover,
-.actionMenuWrap > button:hover,
-.rowActions > button:focus-visible,
-.actionMenuWrap > button:focus-visible {
-  background: #ffe3d8;
-}
-
-.rowActions .icon {
-  width: 17px;
-  height: 17px;
-}
-
-.actionMenuWrap {
-  position: relative;
-}
-
-.actionMenu {
-  position: absolute;
-  z-index: 4;
-  top: calc(100% + 0.35rem);
-  right: 0;
-  display: grid;
-  width: 145px;
-  padding: 0.35rem;
-  border: 1px solid #f2dfd8;
-  border-radius: 12px;
-  background: #fffaf8;
-  box-shadow: 0 10px 24px rgb(75 29 11 / 15%);
-}
-
-.actionMenu > span {
-  padding: 0.4rem 0.5rem;
-  color: #806b6d;
-  font-size: 0.62rem;
-}
-
-.actionMenu > button {
-  padding: 0.4rem 0.5rem;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #493337;
-  cursor: pointer;
-  font-size: 0.67rem;
-  text-align: left;
-}
-
-.actionMenu > button:hover:not(:disabled) {
-  background: #fff0e9;
-}
-
-.actionMenu > button:disabled {
-  color: #b5a2a3;
-  cursor: default;
-}
-
 .emptyResult {
-  height: 100px !important;
+  margin: 0;
+  padding: 1rem;
   color: #765e60;
   text-align: center;
 }
@@ -585,9 +543,10 @@
     grid-template-columns: minmax(150px, 1fr) 125px 125px auto;
   }
 
-  .orderTable {
-    min-width: 960px;
+  .ticketGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
 }
 
 @media (max-width: 700px) {
@@ -633,6 +592,15 @@
     gap: 0.6rem;
   }
 
+  .ticketGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticketCard {
+    padding: 0.85rem;
+    border-radius: 14px;
+  }
+
   .toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.45rem;
@@ -650,10 +618,6 @@
     min-height: 42px;
   }
 
-  .orderTableWrap {
-    border-radius: 14px;
-  }
-
   .tableFooter {
     align-items: flex-start;
     flex-direction: column;
@@ -667,7 +631,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .refreshButton {
+  .refreshButton,
+  .statusButton {
     transition: none;
   }
 }

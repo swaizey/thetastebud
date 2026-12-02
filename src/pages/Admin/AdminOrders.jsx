@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import styles from './AdminOrders.module.css'
-import { apiRequest, apiRequestAll } from '../../utils/api'
+import { apiRequestAll } from '../../utils/api'
 
 const pageSize = 6
 const statusNames = ['Pending', 'Confirmed', 'Preparing', 'Ready for Pickup', 'On the Way', 'Delivered', 'Cancelled']
@@ -24,16 +24,6 @@ const statusKeys = {
   Delivered: 'delivered',
   Cancelled: 'cancelled',
 }
-const allowedTransitions = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['preparing', 'cancelled'],
-  preparing: ['ready_for_pickup', 'cancelled'],
-  ready_for_pickup: ['on_the_way', 'cancelled'],
-  on_the_way: ['delivered'],
-  delivered: [],
-  cancelled: [],
-}
-
 function OrderIcon({ name }) {
   const paths = {
     bag: <><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
@@ -103,13 +93,10 @@ function AdminOrders() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [busyOrderId, setBusyOrderId] = useState(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All Status')
   const [dateFilter, setDateFilter] = useState('All Time')
   const [page, setPage] = useState(1)
-  const [selectedIds, setSelectedIds] = useState(() => new Set())
-  const [openActionsId, setOpenActionsId] = useState(null)
 
   const fetchOrders = useCallback(async () => {
     const records = await apiRequestAll('/admin/orders')
@@ -180,53 +167,15 @@ function AdminOrders() {
   const pageCount = Math.max(1, Math.ceil(filteredOrders.length / pageSize))
   const currentPage = Math.min(page, pageCount)
   const visibleOrders = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-  const allVisibleSelected = visibleOrders.length > 0 &&
-    visibleOrders.every((order) => selectedIds.has(order.id))
   const pageWindowStart = Math.floor((currentPage - 1) / 5) * 5 + 1
   const pageNumbers = Array.from(
     { length: Math.min(5, pageCount - pageWindowStart + 1) },
     (_, index) => pageWindowStart + index,
   )
 
-  const updateStatus = async (orderId, nextStatus) => {
-    const order = orders.find((savedOrder) => savedOrder.id === orderId)
-    if (!order || order.statusValue === nextStatus) {
-      setOpenActionsId(null)
-      return
-    }
-
-    setBusyOrderId(orderId)
-    setError('')
-    setOpenActionsId(null)
-    try {
-      await apiRequest(`/admin/orders/${orderId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: nextStatus }),
-      })
-      await refreshOrders()
-    } catch (requestError) {
-      setError(requestError.message || 'Unable to update this order.')
-    } finally {
-      setBusyOrderId(null)
-    }
-  }
-
-  const toggleOrder = (orderId) => {
-    setSelectedIds((current) => {
-      const next = new Set(current)
-      if (next.has(orderId)) next.delete(orderId)
-      else next.add(orderId)
-      return next
-    })
-  }
-
-  const toggleVisibleOrders = () => {
-    setSelectedIds((current) => {
-      const next = new Set(current)
-      if (allVisibleSelected) visibleOrders.forEach((order) => next.delete(order.id))
-      else visibleOrders.forEach((order) => next.add(order.id))
-      return next
-    })
+  const openOrderEditor = (order) => {
+    const sourceQuery = order.source === 'checkout' ? '?source=checkout' : ''
+    navigate(`/admin/orders/${encodeURIComponent(order.id)}${sourceQuery}`, { state: { order } })
   }
 
   const handleFilter = (setter) => (event) => {
@@ -297,112 +246,66 @@ function AdminOrders() {
           </button>
         </div>
 
-        <div className={styles.orderTableWrap}>
-          <table className={styles.orderTable}>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all visible orders"
-                    checked={allVisibleSelected}
-                    onChange={toggleVisibleOrders}
-                  />
-                </th>
-                <th scope="col">Order ID</th>
-                <th scope="col">Customer</th>
-                <th scope="col">Items</th>
-                <th scope="col">Amount</th>
-                <th scope="col">Order Date</th>
-                <th scope="col">Status</th>
-                <th scope="col">ETA</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleOrders.map((order) => (
-                <tr className={selectedIds.has(order.id) ? styles.selectedRow : ''} key={order.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select order ${order.id}`}
-                      checked={selectedIds.has(order.id)}
-                      onChange={() => toggleOrder(order.id)}
-                    />
-                  </td>
-                  <td className={styles.orderId}>
-                    {order.source === 'checkout'
-                      ? <span>#{order.number}<small>Online checkout</small></span>
-                      : <Link to={`/admin/orders/${order.id}`} state={{ order }}>#{order.number}</Link>}
-                  </td>
-                  <td>
-                    <div className={styles.customerCell}>
-                      <OrderAvatar order={order} />
-                      <span><strong>{order.customer}</strong><small>{order.phone}</small></span>
-                    </div>
-                  </td>
-                  <td>
-                    <span className={styles.itemImages}>{order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}</span>
-                  </td>
-                  <td className={styles.amount}>{formatAmount(order.amount)}</td>
-                  <td><OrderDate date={order.createdAt} /></td>
-                  <td>
-                    <span className={`${styles.statusBadge} ${styles[`status${order.status.replaceAll(' ', '')}`]}`}>
-                      <OrderIcon name={statusKeys[order.status] || 'pending'} />
-                      {order.status}
-                    </span>
-                  </td>
-                  <td className={styles.eta}>{order.eta}</td>
-                  <td>
-                    <div className={styles.rowActions}>
-                      {order.source === 'checkout'
-                        ? <span className={styles.checkoutStatus}>WhatsApp {order.whatsappStatus || 'pending'}</span>
-                        : <>
-                            <button type="button" aria-label={`View order ${order.id}`} onClick={() => navigate(`/admin/orders/${order.id}`, { state: { order } })}>
-                              <OrderIcon name="eye" />
-                            </button>
-                            <div className={styles.actionMenuWrap}>
-                              <button
-                                type="button"
-                                aria-label={`More actions for order ${order.id}`}
-                                aria-expanded={openActionsId === order.id}
-                                onClick={() => setOpenActionsId(openActionsId === order.id ? null : order.id)}
-                              >
-                                <OrderIcon name="more" />
-                              </button>
-                              {openActionsId === order.id && (
-                                <div className={styles.actionMenu}>
-                                  <span>Update status</span>
-                                  {(allowedTransitions[order.statusValue] || [])
-                                    .filter((statusValue) => statusValue === 'cancelled'
-                                      ? order.payment_status !== 'payment_confirmed'
-                                      : order.payment_status === 'payment_confirmed')
-                                    .map((statusValue) => {
-                                      const status = statusLabels[statusValue]
-                                      return (
-                                        <button
-                                          disabled={busyOrderId === order.id}
-                                          key={statusValue}
-                                          type="button"
-                                          onClick={() => updateStatus(order.id, statusValue)}
-                                        >
-                                          {status}
-                                        </button>
-                                      )
-                                    })}
-                                </div>
-                              )}
-                            </div>
-                          </>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {visibleOrders.length === 0 && (
-                <tr><td className={styles.emptyResult} colSpan="9">No orders match these filters.</td></tr>
-              )}
-            </tbody>
-          </table>
+        <p className={styles.ticketHint}>Select any order status to open its edit page.</p>
+        <div className={styles.ticketBoard}>
+          <div className={styles.ticketGrid}>
+            {visibleOrders.map((order) => (
+              <article className={styles.ticketCard} key={order.id}>
+                <header className={styles.ticketHeader}>
+                  <div className={styles.ticketIdentity}>
+                    <span>{order.source === 'checkout' ? 'Online checkout' : 'Order ticket'}</span>
+                    <strong>#{order.number}</strong>
+                  </div>
+                  <button
+                    className={`${styles.statusBadge} ${styles.statusButton} ${styles[`status${order.status.replaceAll(' ', '')}`]}`}
+                    type="button"
+                    aria-label={`Edit order #${order.number}, current status ${order.status}`}
+                    onClick={() => openOrderEditor(order)}
+                  >
+                    <OrderIcon name={statusKeys[order.status] || 'pending'} />
+                    {order.status}
+                  </button>
+                </header>
+
+                <div className={styles.customerCell}>
+                  <OrderAvatar order={order} />
+                  <span><strong>{order.customer}</strong><small>{order.phone}</small></span>
+                </div>
+
+                <section className={styles.ticketItems}>
+                  <span className={styles.ticketLabel}>
+                    {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}
+                  </span>
+                  <p>{order.items.length ? order.items.join(', ') : 'Item details unavailable'}</p>
+                </section>
+
+                <div className={styles.ticketMetadata}>
+                  <div className={styles.ticketMetaItem}>
+                    <span>Order date</span>
+                    <OrderDate date={order.createdAt} />
+                  </div>
+                  <div className={styles.ticketMetaItem}>
+                    <span>Delivery ETA</span>
+                    <strong>{order.eta}</strong>
+                  </div>
+                </div>
+
+                <footer className={styles.ticketFooter}>
+                  <span>Total amount</span>
+                  <strong>{formatAmount(order.amount)}</strong>
+                </footer>
+
+                {order.source === 'checkout' && (
+                  <p className={styles.ticketWhatsapp}>
+                    WhatsApp notification: <strong>{order.whatsappStatus || 'pending'}</strong>
+                  </p>
+                )}
+              </article>
+            ))}
+            {visibleOrders.length === 0 && (
+              <p className={styles.emptyResult}>No orders match these filters.</p>
+            )}
+          </div>
 
           <footer className={styles.tableFooter}>
             <span>

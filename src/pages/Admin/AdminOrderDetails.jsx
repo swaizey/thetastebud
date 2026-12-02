@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import styles from './AdminOrderDetails.module.css'
 import { apiRequest } from '../../utils/api'
 
@@ -74,6 +74,8 @@ function toLocalDateTimeValue(timestamp) {
 
 function AdminOrderDetails() {
   const { orderId } = useParams()
+  const location = useLocation()
+  const isCheckoutOrder = new URLSearchParams(location.search).get('source') === 'checkout'
   const etaInputRef = useRef(null)
   const [order, setOrder] = useState(null)
   const [draftStatus, setDraftStatus] = useState('')
@@ -85,9 +87,12 @@ function AdminOrderDetails() {
   const [notice, setNotice] = useState('')
 
   const fetchOrder = useCallback(async () => {
-    const response = await apiRequest(`/orders/${orderId}`)
+    const endpoint = isCheckoutOrder
+      ? `/admin/checkout-orders/${orderId}`
+      : `/orders/${orderId}`
+    const response = await apiRequest(endpoint)
     return response.data
-  }, [orderId])
+  }, [isCheckoutOrder, orderId])
 
   const applyOrder = useCallback((record) => {
     setOrder(record)
@@ -132,7 +137,10 @@ function AdminOrderDetails() {
     setError('')
     setNotice('')
     try {
-      await apiRequest(`/admin/orders/${order.id}/status`, {
+      const endpoint = isCheckoutOrder
+        ? `/admin/checkout-orders/${order.id}/status`
+        : `/admin/orders/${order.id}/status`
+      await apiRequest(endpoint, {
         method: 'PATCH',
         body: JSON.stringify({
           status: draftStatus,
@@ -155,7 +163,10 @@ function AdminOrderDetails() {
     setError('')
     setNotice('')
     try {
-      await apiRequest(`/admin/orders/${order.id}/status`, {
+      const endpoint = isCheckoutOrder
+        ? `/admin/checkout-orders/${order.id}/status`
+        : `/admin/orders/${order.id}/status`
+      await apiRequest(endpoint, {
         method: 'PATCH',
         body: JSON.stringify({ status: 'cancelled' }),
       })
@@ -183,7 +194,7 @@ function AdminOrderDetails() {
 
   const status = order.status
   const statusName = statuses.find(([value]) => value === status)?.[1] || status
-  const availableStatuses = (transitions[status] || []).filter((nextStatus) => (
+  const availableStatuses = (transitions[status] || []).filter((nextStatus) => isCheckoutOrder || (
     nextStatus === 'cancelled'
       ? order.payment_status !== 'payment_confirmed'
       : nextStatus === 'pending' || order.payment_status === 'payment_confirmed'
@@ -192,7 +203,8 @@ function AdminOrderDetails() {
   const currentStep = progressStatuses.indexOf(statusName)
   const items = order.items || []
   const currency = order.currency || 'NGN'
-  const address = [order.address_line, order.city, order.region].filter(Boolean).join(', ')
+  const address = [order.address_line, order.city, order.region].filter(Boolean).join(', ') ||
+    (isCheckoutOrder ? 'Not collected; confirm with the customer.' : 'No delivery address provided.')
   const expectedDelivery = order.expected_delivery_at
     ? new Date(order.expected_delivery_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
     : 'Not scheduled'
@@ -231,7 +243,9 @@ function AdminOrderDetails() {
         <section className={styles.deliveryEstimate} aria-labelledby="delivery-estimate-title">
           <h2 id="delivery-estimate-title"><DetailsIcon name="clock" />Estimated Delivery</h2>
           <strong>{expectedDelivery}</strong>
-          <span>Payment: {order.payment_status?.replaceAll('_', ' ') || 'Unknown'}</span>
+          <span>{isCheckoutOrder
+            ? `WhatsApp: ${order.whatsapp_status || 'unknown'}; payment is not tracked here`
+            : `Payment: ${order.payment_status?.replaceAll('_', ' ') || 'Unknown'}`}</span>
           <button type="button" onClick={() => etaInputRef.current?.focus()}>
             <DetailsIcon name="calendar" />Update Date
           </button>
@@ -298,9 +312,10 @@ function AdminOrderDetails() {
               Delivery note
               <textarea value={draftDeliveryNote} maxLength="1000" onChange={(event) => setDraftDeliveryNote(event.target.value)} />
             </label>
-            {order.payment_status !== 'payment_confirmed' && draftStatus !== 'pending' && draftStatus !== 'cancelled' && (
+            {!isCheckoutOrder && order.payment_status !== 'payment_confirmed' && draftStatus !== 'pending' && draftStatus !== 'cancelled' && (
               <p role="note">Payment must be confirmed before fulfillment can proceed.</p>
             )}
+            {isCheckoutOrder && <p role="note">Confirm any payment separately before fulfillment; checkout payments are not tracked here.</p>}
             <button className={styles.updateButton} type="submit" disabled={busy}><DetailsIcon name="check" />{busy ? 'Saving…' : 'Update Order'}</button>
             {notice && <p className={styles.notice} role="status">{notice}</p>}
           </form>
