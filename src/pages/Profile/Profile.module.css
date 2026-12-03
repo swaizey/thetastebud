@@ -207,6 +207,43 @@
   padding: 0.8rem 0.9rem;
 }
 
+.notificationCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.notificationCard h2 {
+  color: #382025;
+  font-size: 0.9rem;
+}
+
+.notificationCard p {
+  margin-top: 0.25rem;
+  color: #71595b;
+  font-size: 0.68rem;
+}
+
+.notificationButton {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0.45rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: #e85c34;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.notificationButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .sectionHeading {
   display: flex;
   align-items: center;
@@ -745,8 +782,14 @@
   }
 
   .informationCard,
-  .ordersCard {
+  .ordersCard,
+  .notificationCard {
     padding: 0.65rem;
+  }
+
+  .notificationCard {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .informationBody {

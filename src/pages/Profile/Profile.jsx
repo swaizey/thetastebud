@@ -5,6 +5,7 @@ import customerAvatar from '../../assets/customer2.png'
 import heroFood from '../../assets/partyjollof.png'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { useAccountProfile } from '../../hooks/useAccountProfile.js'
+import { usePushNotifications } from '../../hooks/usePushNotifications.js'
 import { apiRequest } from '../../utils/api.js'
 import styles from './Profile.module.css'
 
@@ -79,6 +80,8 @@ function statusLabel(status) {
 function CustomerProfile() {
   const { favorites } = useFavorites()
   const { profile } = useAccountProfile()
+  const { supported: pushSupported, subscribed: pushSubscribed, busy: pushBusy, message: pushMessage, toggle: togglePushNotifications } =
+    usePushNotifications('/push/config', '/push/subscriptions')
   const [orders, setOrders] = useState([])
   const [addresses, setAddresses] = useState([])
   const [dataLoading, setDataLoading] = useState(true)
@@ -160,6 +163,24 @@ function CustomerProfile() {
                 </div>
               </div>
             </div>
+          </section>
+
+          <section className={`${styles.informationCard} ${styles.notificationCard}`} aria-labelledby="order-notifications-title">
+            <div>
+              <h2 id="order-notifications-title">Order notifications</h2>
+              <p>Get updates when your order status or delivery schedule changes.</p>
+              {!pushSupported && <p>Browser notifications are not supported here.</p>}
+              {pushMessage && <p role="status">{pushMessage}</p>}
+            </div>
+            <button
+              className={styles.notificationButton}
+              type="button"
+              disabled={!pushSupported || pushBusy}
+              aria-pressed={pushSubscribed}
+              onClick={togglePushNotifications}
+            >
+              {pushBusy ? 'Updating…' : pushSubscribed ? 'Disable notifications' : 'Enable notifications'}
+            </button>
           </section>
 
           <section className={styles.metrics} aria-label="Account summary">

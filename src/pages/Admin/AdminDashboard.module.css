@@ -29,6 +29,41 @@
   gap: 0.1rem;
 }
 
+.dashboardToolbar {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 36px;
+}
+
+.refreshButton {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #f1d8ce;
+  border-radius: 50%;
+  background: #fffdfa;
+  color: #a8472a;
+  cursor: pointer;
+  box-shadow: 0 3px 9px rgb(88 36 25 / 5%);
+}
+
+.refreshButton:hover:not(:disabled),
+.refreshButton:focus-visible {
+  background: #fff0e8;
+}
+
+.refreshButton:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.refreshButton .icon {
+  width: 19px;
+  height: 19px;
+}
+
 .sidebar {
   position: sticky;
   top: 0;

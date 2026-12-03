@@ -100,6 +100,7 @@ function DashboardIcon({ name }) {
     logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></>,
     arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
     chevron: <path d="m8 10 4 4 4-4" />,
+    refresh: <><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></>,
   }
 
   return (
@@ -195,7 +196,18 @@ function AdminDashboard() {
     <main className={styles.dashboardContent} id="dashboard" aria-label="Dashboard overview">
       {error && <p role="alert">{error}</p>}
       {loading && <p role="status">Loading current production data…</p>}
-      <button type="button" onClick={refreshDashboard} disabled={loading}>Refresh data</button>
+      <div className={styles.dashboardToolbar}>
+        <button
+          className={styles.refreshButton}
+          type="button"
+          onClick={refreshDashboard}
+          disabled={loading}
+          aria-label="Refresh dashboard data"
+          title="Refresh dashboard data"
+        >
+          <DashboardIcon name="refresh" />
+        </button>
+      </div>
       <section className={styles.metrics} aria-label="Key metrics">
           {metrics.map(({ label, value, icon, color, id }) => (
             <article className={styles.metricCard} id={id} key={label}>

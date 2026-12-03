@@ -3,10 +3,12 @@ import styles from './AdminMenu.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 
 const pageSize = 6
+const createCategoryValue = '__create_category__'
 const emptyDraft = {
   name: '',
   description: '',
   categoryId: '',
+  newCategoryName: '',
   price: '',
   imageMediaId: null,
   imageUrl: '',
@@ -81,16 +83,42 @@ function MenuItemModal({
             </label>
             <div className={styles.formColumns}>
               <label>Category
-                <select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}>
-                    {categoryChoices.map((category) => (
-                      <option key={category.id} value={category.id}>{category.name}</option>
+                <select
+                  required
+                  value={draft.categoryId}
+                  onChange={(event) => {
+                    const categoryId = event.target.value
+                    setDraft((current) => ({
+                      ...current,
+                      categoryId,
+                      newCategoryName: categoryId === createCategoryValue ? current.newCategoryName : '',
+                    }))
+                  }}
+                >
+                  <option value="" disabled>Choose a category</option>
+                  {categoryChoices.map((category) => (
+                    <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
+                  <option value={createCategoryValue}>Other — create a new category</option>
                 </select>
               </label>
               <label>Price (₦)
-                <input required min="1" max="1000000" step="100" type="number" inputMode="decimal" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
+                <input required min="1" max="1000000" step="1" type="number" inputMode="numeric" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} />
               </label>
             </div>
+            {draft.categoryId === createCategoryValue && (
+              <label>New category name
+                <input
+                  autoFocus
+                  required
+                  minLength={1}
+                  maxLength={80}
+                  value={draft.newCategoryName}
+                  onChange={(event) => setDraft({ ...draft, newCategoryName: event.target.value })}
+                />
+                <small>This category will be created when you save the menu item.</small>
+              </label>
+            )}
             <div className={styles.photoField}>
               <span>Photo</span>
               <div className={styles.imageChoices}>
@@ -267,10 +295,14 @@ function AdminMenu() {
     setImageError('')
     setFormError('')
     setIsReadingImage(false)
+    const activeCategory = categories.find((category) => Number(category.is_active) === 1)
+    const itemCategoryIsActive = categories.some((category) =>
+      category.id === item.categoryId && Number(category.is_active) === 1)
     setDraft({
       name: item.name,
       description: item.description,
-      categoryId: categories.find((category) => Number(category.is_active) === 1)?.id || item.categoryId,
+      categoryId: itemCategoryIsActive ? item.categoryId : activeCategory?.id || '',
+      newCategoryName: '',
       price: String(item.price),
       imageMediaId: item.imageMediaId,
       imageUrl: item.imageUrl,
@@ -344,6 +376,7 @@ function AdminMenu() {
     const name = draft.name.trim()
     const description = draft.description.trim()
     const price = Number(draft.price)
+    const newCategoryName = draft.newCategoryName.trim()
     if (name.length < 2 || description.length < 5 || !draft.price.trim() || !Number.isFinite(price) || price <= 0) {
       setFormError('Enter a name, description, and valid positive price.')
       return
@@ -353,7 +386,24 @@ function AdminMenu() {
       return
     }
 
-    if (!draft.categoryId) {
+    let categoryId = draft.categoryId
+    if (categoryId === createCategoryValue) {
+      if (!newCategoryName || newCategoryName.length > 80) {
+        setFormError('Enter a category name between 1 and 80 characters.')
+        return
+      }
+      const existingCategory = categories.find((category) =>
+        category.name.trim().toLowerCase() === newCategoryName.toLowerCase())
+      if (existingCategory) {
+        if (Number(existingCategory.is_active) !== 1) {
+          setFormError('That category already exists but is inactive. Choose an active category.')
+          return
+        }
+        categoryId = existingCategory.id
+      }
+    }
+
+    if (!categoryId) {
       setFormError('Choose an active menu category.')
       return
     }
@@ -361,6 +411,27 @@ function AdminMenu() {
     setSaving(true)
     setFormError('')
     try {
+      if (categoryId === createCategoryValue) {
+        const nextSortOrder = categories.reduce(
+          (maximum, category) => Math.max(maximum, Number(category.sort_order) || 0),
+          0,
+        ) + 1
+        const categoryResponse = await apiRequest('/admin/menu/categories', {
+          method: 'POST',
+          body: JSON.stringify({ name: newCategoryName, sortOrder: nextSortOrder, isActive: true }),
+        })
+        categoryId = categoryResponse.data.id
+        setCategories((current) => [
+          ...current,
+          { id: categoryId, name: newCategoryName, is_active: 1 },
+        ])
+        setDraft((current) => ({
+          ...current,
+          categoryId,
+          newCategoryName: '',
+        }))
+      }
+
       let imageMediaId = draft.imageMediaId
       if (draft.imageFile) {
         const media = await apiRequest('/admin/media/menu', {
@@ -372,7 +443,7 @@ function AdminMenu() {
       }
 
       const payload = {
-        categoryId: draft.categoryId,
+        categoryId,
         name,
         description,
         priceMinor: Math.round(price * 100),
@@ -516,7 +587,7 @@ function AdminMenu() {
             </select>
             <MenuIcon name="chevron" />
           </label>
-          <button className={styles.addButton} type="button" onClick={openAdd} disabled={loading || !categories.some((category) => Number(category.is_active) === 1)}>
+          <button className={styles.addButton} type="button" onClick={openAdd} disabled={loading}>
             <MenuIcon name="plus" /> Add Menu Item
           </button>
         </div>
