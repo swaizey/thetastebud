@@ -16,6 +16,7 @@ function decodeApplicationServerKey(publicKey) {
 export function usePushNotifications(configPath, subscriptionsPath, enabled = true) {
   const [subscribed, setSubscribed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const supported = isSupported()
 
@@ -23,13 +24,26 @@ export function usePushNotifications(configPath, subscriptionsPath, enabled = tr
     let active = true
     if (!enabled || !supported) return () => { active = false }
 
-    apiRequest(subscriptionsPath)
-      .then(({ data }) => {
+    const loadStatus = async () => {
+      setLoading(true)
+      try {
+        const registration = await navigator.serviceWorker.register('/service-worker.js')
+        const subscription = await registration.pushManager.getSubscription()
+        if (!subscription) {
+          if (active) setSubscribed(false)
+          return
+        }
+        const endpoint = encodeURIComponent(subscription.endpoint)
+        const { data } = await apiRequest(`${subscriptionsPath}?endpoint=${endpoint}`)
         if (active) setSubscribed(Boolean(data.subscribed))
-      })
-      .catch((error) => {
+      } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : 'Notification settings could not be loaded.')
-      })
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadStatus()
 
     return () => { active = false }
   }, [enabled, subscriptionsPath, supported])
@@ -54,7 +68,9 @@ export function usePushNotifications(configPath, subscriptionsPath, enabled = tr
 
       const permission = await Notification.requestPermission()
       if (permission !== 'granted') {
-        setMessage('Allow notifications in your browser to receive updates.')
+        setMessage(permission === 'denied'
+          ? 'Notifications are blocked by your browser. Change this site’s notification permission in browser settings.'
+          : 'Allow notifications in your browser to receive updates.')
         return
       }
 
@@ -76,5 +92,5 @@ export function usePushNotifications(configPath, subscriptionsPath, enabled = tr
     }
   }, [configPath, subscribed, subscriptionsPath])
 
-  return { supported, subscribed, busy, message, toggle }
+  return { supported, subscribed, busy, loading, message, toggle }
 }

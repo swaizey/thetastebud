@@ -3,9 +3,11 @@ self.addEventListener('push', (event) => {
   const targetUrl = new URL(payload.url || '/', self.location.origin)
   const url = targetUrl.origin === self.location.origin ? targetUrl.href : self.location.origin
 
-  event.waitUntil(self.registration.showNotification(payload.title || 'New order received', {
-    body: payload.body || 'A customer has placed a new order.',
+  event.waitUntil(self.registration.showNotification('The Taste Bud by Joy', {
+    body: [payload.title, payload.body].filter(Boolean).join(' — ') || 'You have a new update.',
     tag: payload.tag || 'new-order',
+    icon: '/notification-logo.png',
+    badge: '/notification-logo.png',
     data: { url },
   }))
 })

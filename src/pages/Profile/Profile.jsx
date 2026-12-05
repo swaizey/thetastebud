@@ -168,7 +168,7 @@ function CustomerProfile() {
           <section className={`${styles.informationCard} ${styles.notificationCard}`} aria-labelledby="order-notifications-title">
             <div>
               <h2 id="order-notifications-title">Order notifications</h2>
-              <p>Get updates when your order status or delivery schedule changes.</p>
+              <p>Get updates when your order status, delivery schedule, or delivery note changes.</p>
               {!pushSupported && <p>Browser notifications are not supported here.</p>}
               {pushMessage && <p role="status">{pushMessage}</p>}
             </div>
@@ -179,7 +179,7 @@ function CustomerProfile() {
               aria-pressed={pushSubscribed}
               onClick={togglePushNotifications}
             >
-              {pushBusy ? 'Updating…' : pushSubscribed ? 'Disable notifications' : 'Enable notifications'}
+              {pushBusy ? 'Updating…' : pushSubscribed ? 'Disable on this browser' : 'Enable on this browser'}
             </button>
           </section>
 

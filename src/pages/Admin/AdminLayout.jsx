@@ -3,8 +3,8 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import logo from '../../assets/logo.png'
 import styles from './AdminDashboard.module.css'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { usePushNotifications } from '../../hooks/usePushNotifications.js'
 import AdminPasswordSetup from './AdminPasswordSetup.jsx'
+import NotificationBell from '../../components/NotificationBell.jsx'
 
 const navigation = [
   { label: 'Dashboard', icon: 'home', to: '/admin' },
@@ -46,8 +46,6 @@ function AdminLayout() {
   const { logout, user } = useAuth()
   const [profileOpen, setProfileOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { supported: pushSupported, subscribed: pushSubscribed, busy: pushBusy, message: pushMessage, toggle: toggleOrderNotifications } =
-    usePushNotifications('/admin/push/config', '/admin/push/subscriptions', !user?.passwordSetupRequired)
   const isUserProfilePage = pathname.startsWith('/admin/users/')
   const isOrderDetailsPage = pathname.startsWith('/admin/orders/')
   const isMessageInboxPage = pathname === '/admin/messages'
@@ -192,6 +190,7 @@ function AdminLayout() {
               </div>
             </div>
           </div>
+          <NotificationBell admin />
           <div className={styles.profileWrap}>
             <button
               className={styles.profileButton}
@@ -208,19 +207,6 @@ function AdminLayout() {
             {profileOpen && (
               <div className={styles.profileMenu}>
                 <span>Signed in as {user?.fullName || 'Admin'}</span>
-                <button
-                  type="button"
-                  disabled={!pushSupported || pushBusy}
-                  onClick={toggleOrderNotifications}
-                >
-                  {pushBusy
-                    ? 'Updating notifications...'
-                    : pushSubscribed
-                      ? 'Disable order notifications'
-                      : 'Enable order notifications'}
-                </button>
-                {!pushSupported && <span>Browser notifications are not supported here.</span>}
-                {pushMessage && <span role="status">{pushMessage}</span>}
                 <button type="button" onClick={logoutFromAdmin}>Logout</button>
               </div>
             )}

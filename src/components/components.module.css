@@ -66,7 +66,6 @@
 .mobilePanelHeader,
 .mobileMenuFooter,
 .mobileMenuFood,
-.orderIcon,
 .menuBackdrop {
   display: none;
 }
@@ -78,21 +77,6 @@
 
 .currentLink {
   color: #ffb092;
-}
-
-.orderLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  padding: 0.7rem 1.15rem;
-  border-radius: 999px;
-  background: #ffb092;
-  color: #21130f;
-  font-size: 0.88rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: background-color 160ms ease, transform 160ms ease;
 }
 
 .profileLink {
@@ -130,6 +114,7 @@
   align-items: center;
   justify-self: end;
   gap: 1rem;
+  padding-right: 3.25rem;
   grid-column: 3;
 }
 
@@ -161,12 +146,6 @@
   color: #21130f;
   font-size: 0.65rem;
   font-weight: 700;
-}
-
-.orderLink:hover,
-.orderLink:focus-visible {
-  transform: translateY(-2px);
-  background: #ffc3a9;
 }
 
 .menuToggle {
@@ -340,6 +319,7 @@
     width: 100%;
     gap: 0.65rem;
     margin-top: 0.95rem;
+    padding-right: 0;
     padding-top: 0;
     border-top: 0;
   }
@@ -358,16 +338,6 @@
     right: -3px;
   }
 
-  .orderLink {
-    flex: 1 1 auto;
-    justify-content: center;
-    min-height: 48px;
-    padding: 0.65rem 0.85rem;
-    border-radius: 999px;
-    background: linear-gradient(105deg, #ff9878, #ffc5a4);
-    font-size: 0.88rem;
-  }
-
   .profileLink {
     flex: 0 0 44px;
     width: 44px;
@@ -381,18 +351,6 @@
   .profileLinkActive {
     background: #ffb092;
     color: #21130f;
-  }
-
-  .orderIcon {
-    display: block;
-    width: 27px;
-    height: 27px;
-    margin-right: 0.25rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
   }
 
   .navigation {

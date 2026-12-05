@@ -5,6 +5,7 @@ import menuFood from '../assets/partyjollof.png'
 import { CART_CHANGE_EVENT, readCart } from '../utils/orderStorage'
 import styles from './components.module.css'
 import { useAuth } from '../context/AuthContext.jsx'
+import NotificationBell from './NotificationBell.jsx'
 
 const links = [
   { label: 'Home', to: '/home' },
@@ -90,6 +91,7 @@ function Nav() {
   }, [])
 
   return (
+    <>
     <header
       className={`${styles.header} ${navScrolled && !menuOpen ? styles.headerScrolled : ''} ${navHidden ? styles.headerHidden : ''}`}
     >
@@ -183,14 +185,6 @@ function Nav() {
             </svg>
             <span className={styles.cartCount} aria-hidden="true">{cartCount}</span>
           </Link>
-          <Link className={styles.orderLink} to="/order" onClick={() => setMenuOpen(false)}>
-            <svg className={styles.orderIcon} viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 10V7" />
-              <circle cx="12" cy="5" r="2" />
-              <path d="M4 20h16" />
-            </svg>
-            Order Now <span aria-hidden="true">→</span>
-          </Link>
           <NavLink
             className={({ isActive }) => `${styles.profileLink} ${isActive ? styles.profileLinkActive : ''}`}
             to={user ? '/profile' : '/login'}
@@ -217,6 +211,8 @@ function Nav() {
         onClick={() => setMenuOpen(false)}
       />
     </header>
+    <NotificationBell />
+    </>
   )
 }
 
