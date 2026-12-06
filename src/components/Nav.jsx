@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import logo from '../assets/logo.png'
 import menuFood from '../assets/partyjollof.png'
+import customerAvatar from '../assets/customer2.png'
 import { CART_CHANGE_EVENT, readCart } from '../utils/orderStorage'
 import styles from './components.module.css'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -37,6 +38,14 @@ function NavigationIcon({ label }) {
 
 function Nav() {
   const { user } = useAuth()
+  const { pathname } = useLocation()
+  const isHomePage = pathname === '/home'
+  const isMenuPage = pathname === '/' || pathname === '/menu'
+  const isProfilePage = pathname === '/profile'
+  const isOrderPage = pathname === '/order'
+  const isMessagesPage = pathname === '/messages' || pathname.startsWith('/messages/')
+  const avatarSrc = user?.avatarUrl
+    || (user?.avatarMediaId ? `/api/v1/media/${encodeURIComponent(user.avatarMediaId)}` : customerAvatar)
   const [menuOpen, setMenuOpen] = useState(false)
   const [navHidden, setNavHidden] = useState(false)
   const [navScrolled, setNavScrolled] = useState(window.scrollY > 16)
@@ -93,11 +102,17 @@ function Nav() {
   return (
     <>
     <header
-      className={`${styles.header} ${navScrolled && !menuOpen ? styles.headerScrolled : ''} ${navHidden ? styles.headerHidden : ''}`}
+      className={`${styles.header} ${isHomePage ? styles.homeHeader : ''} ${isMenuPage ? styles.menuHeader : ''} ${isProfilePage ? styles.profileHeader : ''} ${isOrderPage ? styles.orderHeader : ''} ${isMessagesPage ? styles.messagesHeader : ''} ${navScrolled && !menuOpen ? styles.headerScrolled : ''} ${navHidden ? styles.headerHidden : ''}`}
     >
-      <Link className={styles.brand} to="/" aria-label="The Taste Bud by Joy home">
+      <Link className={styles.brand} to={isHomePage || isMenuPage ? '/home' : '/'} aria-label="The Taste Bud by Joy home">
         <img src={logo} alt="The Taste Bud by Joy" />
       </Link>
+
+      {isMenuPage && (
+        <Link className={styles.menuBackLink} to="/home" aria-label="Back to home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
+        </Link>
+      )}
 
       <button
         className={styles.menuToggle}
@@ -204,6 +219,30 @@ function Nav() {
         </div>
         {menuOpen && <img className={styles.mobileMenuFood} src={menuFood} alt="" loading="lazy" decoding="async" />}
       </div>
+      {isHomePage && (
+        <NavLink
+          className={styles.homeProfile}
+          to={user ? '/profile' : '/login'}
+          aria-label={user ? 'Open your profile' : 'Sign in'}
+        >
+          <img src={avatarSrc} alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+        </NavLink>
+      )}
+      {isMenuPage && (
+        <Link
+          className={styles.menuCartLink}
+          to="/order"
+          aria-label={`Shopping cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 8H6" />
+            <circle cx="10" cy="21" r="1" />
+            <circle cx="18" cy="21" r="1" />
+          </svg>
+          <span>{cartCount}</span>
+        </Link>
+      )}
       <button
         className={`${styles.menuBackdrop} ${menuOpen ? styles.menuBackdropOpen : ''}`}
         type="button"
@@ -211,7 +250,7 @@ function Nav() {
         onClick={() => setMenuOpen(false)}
       />
     </header>
-    <NotificationBell />
+    <NotificationBell home={isHomePage} menu={isMenuPage} profile={isProfilePage} cart={isOrderPage} messages={isMessagesPage} />
     </>
   )
 }

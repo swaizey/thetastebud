@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { nanoid } from 'nanoid'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { useAccountProfile } from '../../hooks/useAccountProfile.js'
 import ProfilePageShell from './ProfilePageShell.jsx'
-import { createDefaultAddress, readAddresses, saveAddresses } from '../../utils/accountStorage.js'
+import {
+  createDefaultAddress,
+  readAddresses,
+  sameDeliveryAddress,
+  saveAddresses,
+} from '../../utils/accountStorage.js'
 import styles from './UserAddresses.module.css'
 import profileStyles from './Profile.module.css'
 
@@ -27,21 +33,32 @@ const states = [
 ]
 
 function UserAddresses() {
+  const { user } = useAuth()
+  const userId = user?.id
   const { profile } = useAccountProfile()
-  const [addresses, setAddresses] = useState(() => readAddresses())
+  const [addressState, setAddressState] = useState(null)
+  const addresses = addressState?.userId === userId
+    ? addressState.addresses
+    : userId
+      ? readAddresses(userId)
+      : []
   const [draft, setDraft] = useState(emptyAddress)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [formError, setFormError] = useState('')
+  const [addressError, setAddressError] = useState('')
   const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    saveAddresses(addresses)
-  }, [addresses])
+  const commitAddresses = (nextAddresses) => {
+    if (!userId) throw new Error('Sign in before saving a delivery address.')
+    saveAddresses(userId, nextAddresses)
+    setAddressState({ userId, addresses: nextAddresses })
+  }
 
   const updateDraft = (event) => {
     const { name, value, checked, type } = event.target
     setDraft((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }))
     setFormError('')
+    setAddressError('')
   }
 
   const addAddress = (event) => {
@@ -56,37 +73,60 @@ function UserAddresses() {
       return
     }
 
+    if (!userId) {
+      setFormError('Sign in before saving a delivery address.')
+      return
+    }
+
+    const duplicate = addresses.find((saved) => sameDeliveryAddress(saved, draft))
     const newAddress = {
       ...draft,
-      id: nanoid(),
+      id: duplicate?.id || nanoid(),
       recipient,
       phone,
       address,
       city,
-      isDefault: addresses.length === 0 || draft.isDefault,
+      isDefault: duplicate?.isDefault || addresses.length === 0 || draft.isDefault,
     }
 
-    setAddresses((current) => [
-      ...current.map((item) => ({ ...item, isDefault: newAddress.isDefault ? false : item.isDefault })),
+    const nextAddresses = [
       newAddress,
-    ])
+      ...addresses
+        .filter((item) => !sameDeliveryAddress(item, newAddress))
+        .map((item) => ({ ...item, isDefault: newAddress.isDefault ? false : item.isDefault })),
+    ]
+    try {
+      commitAddresses(nextAddresses)
+    } catch (error) {
+      setFormError(error.message || 'Unable to save this delivery address.')
+      return
+    }
     setDraft(emptyAddress)
     setIsFormOpen(false)
+    setAddressError('')
     setNotice('Address saved.')
   }
 
   const makeDefault = (id) => {
-    setAddresses((current) => current.map((address) => ({ ...address, isDefault: address.id === id })))
+    try {
+      commitAddresses(addresses.map((address) => ({ ...address, isDefault: address.id === id })))
+      setAddressError('')
+    } catch (error) {
+      setAddressError(error.message || 'Unable to update the default address.')
+    }
   }
 
   const removeAddress = (id) => {
-    setAddresses((current) => {
-      const remaining = current.filter((address) => address.id !== id)
-      if (current.find((address) => address.id === id)?.isDefault && remaining.length > 0) {
-        return remaining.map((address, index) => ({ ...address, isDefault: index === 0 }))
-      }
-      return remaining
-    })
+    const remaining = addresses.filter((address) => address.id !== id)
+    const nextAddresses = addresses.find((address) => address.id === id)?.isDefault && remaining.length > 0
+      ? remaining.map((address, index) => ({ ...address, isDefault: index === 0 }))
+      : remaining
+    try {
+      commitAddresses(nextAddresses)
+      setAddressError('')
+    } catch (error) {
+      setAddressError(error.message || 'Unable to remove the address.')
+    }
   }
 
   return (
@@ -164,6 +204,7 @@ function UserAddresses() {
             </div>
           </form>
         )}
+        {addressError && <p className={styles.formError} role="alert">{addressError}</p>}
         {notice && <p className={styles.formNotice} role="status">{notice}</p>}
 
         {addresses.length > 0 ? (

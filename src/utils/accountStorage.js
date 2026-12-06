@@ -55,10 +55,49 @@ export function createDefaultAddress(profile = initialProfile) {
   }
 }
 
-export function readAddresses() {
-  return readArray(ADDRESSES_KEY, [])
+function addressesStorageKey(userId) {
+  if (!userId) return null
+  return `${ADDRESSES_KEY}:${encodeURIComponent(userId)}`
 }
 
-export function saveAddresses(addresses) {
-  window.localStorage.setItem(ADDRESSES_KEY, JSON.stringify(addresses))
+function normalizedAddressPart(value) {
+  return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+}
+
+export function sameDeliveryAddress(left, right) {
+  return ['address', 'city', 'state', 'country']
+    .every((field) => normalizedAddressPart(left?.[field]) === normalizedAddressPart(right?.[field]))
+}
+
+export function deduplicateAddresses(addresses) {
+  const unique = []
+  for (const address of addresses) {
+    if (!address || typeof address !== 'object' || Array.isArray(address)) {
+      throw new TypeError('Saved address data must contain address objects.')
+    }
+
+    const duplicateIndex = unique.findIndex((saved) => sameDeliveryAddress(saved, address))
+    if (duplicateIndex < 0) {
+      unique.push(address)
+      continue
+    }
+
+    unique[duplicateIndex] = {
+      ...address,
+      ...unique[duplicateIndex],
+      isDefault: unique[duplicateIndex].isDefault || address.isDefault,
+    }
+  }
+  return unique
+}
+
+export function readAddresses(userId) {
+  const key = addressesStorageKey(userId)
+  return key ? deduplicateAddresses(readArray(key, [])) : []
+}
+
+export function saveAddresses(userId, addresses) {
+  const key = addressesStorageKey(userId)
+  if (!key) throw new Error('Cannot save delivery addresses without an authenticated user.')
+  window.localStorage.setItem(key, JSON.stringify(deduplicateAddresses(addresses)))
 }

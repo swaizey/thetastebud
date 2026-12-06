@@ -6,6 +6,10 @@
   color: #28170f;
 }
 
+.mobileOrderHeader {
+  display: none;
+}
+
 .hero {
   position: relative;
   isolation: isolate;
@@ -498,6 +502,322 @@
 .checkoutButton .icon {
   width: 20px;
   height: 20px;
+}
+
+.checkoutPage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(270px, 0.75fr);
+  gap: 0.9rem;
+  width: min(calc(100% - 2rem), 900px);
+  margin: 0 auto 1.5rem;
+}
+
+.checkoutSection {
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid #f4e3de;
+  border-radius: 20px;
+  background: #fffdfa;
+  box-shadow: 0 5px 16px rgb(75 29 11 / 6%);
+}
+
+.checkoutSection:first-child,
+.placeOrderButton,
+.secureCheckout,
+.checkoutPage > .checkoutError {
+  grid-column: 1 / -1;
+}
+
+.checkoutSection h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.75rem;
+  color: #382025;
+  font-size: 1.05rem;
+}
+
+.checkoutSection h2 .icon {
+  color: #f45e37;
+}
+
+.checkoutContactDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.checkoutContactDetails > div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  background: #fff5f1;
+}
+
+.checkoutContactDetails span,
+.checkoutContactDetails strong {
+  overflow-wrap: anywhere;
+}
+
+.checkoutContactDetails span {
+  color: #75646a;
+  font-size: 0.68rem;
+}
+
+.checkoutContactDetails strong {
+  color: #382025;
+  font-size: 0.8rem;
+}
+
+.checkoutAddressForm {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.8rem;
+}
+
+.checkoutAddressHint {
+  color: #71595b;
+  font-size: 0.73rem;
+}
+
+.checkoutAddressFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.checkoutAddressField {
+  display: grid;
+  gap: 0.32rem;
+  min-width: 0;
+  color: #604d50;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.checkoutAddressField input,
+.checkoutAddressField select,
+.checkoutAddressField textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #f0d7cd;
+  border-radius: 11px;
+  background: #fffaf7;
+  color: #382025;
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.checkoutAddressField textarea {
+  min-height: 78px;
+  resize: vertical;
+}
+
+.checkoutAddressField input:focus-visible,
+.checkoutAddressField select:focus-visible,
+.checkoutAddressField textarea:focus-visible {
+  border-color: #f45e37;
+  outline: 3px solid rgb(255 152 120 / 25%);
+}
+
+.checkoutAddressFullWidth {
+  grid-column: 1 / -1;
+}
+
+.checkoutOptional {
+  color: #89787b;
+  font-size: 0.66rem;
+  font-weight: 500;
+}
+
+.saveCheckoutAddress {
+  justify-self: start;
+  min-height: 38px;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid #e8a18b;
+  border-radius: 999px;
+  background: #fff4ed;
+  color: #843c29;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.73rem;
+  font-weight: 750;
+}
+
+.saveCheckoutAddress:hover,
+.saveCheckoutAddress:focus-visible {
+  background: #ffe4d7;
+}
+
+.checkoutAddressNotice {
+  color: #267237;
+  font-size: 0.72rem;
+}
+
+.checkoutItems {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.checkoutItem {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid #f3e8e3;
+}
+
+.checkoutItem:last-child {
+  border-bottom: 0;
+}
+
+.checkoutItem > img {
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
+  object-fit: cover;
+}
+
+.checkoutItemInfo {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.checkoutItemInfo strong {
+  overflow-wrap: anywhere;
+  color: #382025;
+  font-size: 0.82rem;
+}
+
+.checkoutItemInfo span {
+  color: #71595b;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.checkoutItem .quantityControl {
+  gap: 0.35rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 999px;
+  background: #fff0e8;
+}
+
+.checkoutItem .quantityControl button {
+  width: 29px;
+  height: 29px;
+  background: transparent;
+  color: #e85c34;
+}
+
+.checkoutItem .quantityControl > span {
+  min-width: 1rem;
+  font-size: 0.8rem;
+}
+
+.checkoutTotals {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #f1e5df;
+}
+
+.checkoutTotals > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #604d50;
+  font-size: 0.8rem;
+}
+
+.checkoutTotal {
+  margin: 0.25rem -0.3rem 0;
+  padding: 0.65rem 0.7rem;
+  border-radius: 12px;
+  background: #ffe7dd;
+  color: #351c1a !important;
+  font-size: 1rem !important;
+  font-weight: 800;
+}
+
+.checkoutTotal strong {
+  color: #351c1a;
+  font-size: 1.15rem;
+}
+
+.bankTransferOption {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid #ff9878;
+  border-radius: 15px;
+  background: #fff8f4;
+}
+
+.selectedPayment {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid #f45e37;
+  border-radius: 50%;
+  background: #f45e37;
+  color: white;
+}
+
+.selectedPayment .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+
+.bankTransferOption > div {
+  min-width: 0;
+}
+
+.bankTransferOption strong {
+  color: #382025;
+  font-size: 0.85rem;
+}
+
+.bankTransferOption p {
+  margin-top: 0.2rem;
+  color: #71595b;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.paymentAvailable {
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  background: #ffe0d2;
+  color: #86351e;
+  font-size: 0.62rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.placeOrderButton {
+  min-height: 54px;
+  margin-top: 0.1rem;
+  background: linear-gradient(100deg, #ff6934, #ff5722);
+  font-size: 1rem;
+}
+
+.secureCheckout {
+  margin-top: -0.55rem;
+  color: #75646a;
+  font-size: 0.72rem;
+  text-align: center;
 }
 
 .continueShopping,
@@ -1526,6 +1846,528 @@
   .finalCta > a {
     grid-column: 1 / -1;
     justify-self: center;
+  }
+}
+
+@media (max-width: 800px) {
+  .mobileOrderPage {
+    min-height: 100svh;
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse at 100% 4%, rgb(255 184 153 / 18%), transparent 30%),
+      radial-gradient(ellipse at 0% 100%, rgb(255 184 153 / 16%), transparent 28%),
+      #fff5f1;
+  }
+
+  .mobileOrderHeader {
+    display: grid;
+    gap: 0.45rem;
+    width: min(calc(100% - 2rem), 680px);
+    margin: 0 auto;
+    padding: 0.65rem 0 0.85rem;
+  }
+
+  .mobileOrderTopbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    min-height: 88px;
+  }
+
+  .mobileBackButton {
+    display: grid;
+    width: 52px;
+    height: 52px;
+    place-items: center;
+    justify-self: start;
+    border-radius: 50%;
+    background: #ffe4d9;
+    color: #713e2d;
+    text-decoration: none;
+  }
+
+  .mobileBackButton .icon {
+    width: 29px;
+    height: 29px;
+    stroke-width: 2.3;
+  }
+
+  .mobileOrderBrand {
+    display: block;
+    width: clamp(125px, 30vw, 180px);
+  }
+
+  .mobileOrderBrand img {
+    display: block;
+    width: 100%;
+    max-height: 92px;
+    object-fit: contain;
+  }
+
+  .mobileOrderTopbarSpacer {
+    width: 100%;
+  }
+
+  .clearCartButton {
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+    gap: 0.35rem;
+    min-height: 42px;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #ffd4c7;
+    border-radius: 999px;
+    background: #fffaf7;
+    color: #e85c34;
+    cursor: pointer;
+    font: inherit;
+    font-size: clamp(0.66rem, 2.6vw, 0.82rem);
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .clearCartButton .icon {
+    width: 21px;
+    height: 21px;
+    stroke-width: 2.2;
+  }
+
+  .mobileOrderTitle {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .mobileOrderTitle h1 {
+    color: #351c1a;
+    font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    font-size: clamp(2.2rem, 8vw, 3.1rem);
+    letter-spacing: -0.045em;
+    line-height: 1;
+  }
+
+  .mobileOrderTitle p {
+    color: #6e636d;
+    font-size: clamp(0.88rem, 3.3vw, 1.08rem);
+  }
+
+  .mobileViewOrders {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    justify-self: start;
+    margin-top: 0.2rem;
+    padding: 0.1rem 0;
+    border: 0;
+    background: transparent;
+    color: #e85c34;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .mobileOrderPage > .hero {
+    display: none;
+  }
+
+  .mobileOrderPage .orderContent {
+    width: min(calc(100% - 1.5rem), 680px);
+    margin: 0 auto 1.25rem;
+  }
+
+  .mobileOrderPage .tabs {
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.3rem;
+    min-height: 58px;
+    margin: 0 auto 0.9rem;
+    padding: 0.3rem;
+    overflow-x: auto;
+    border-radius: 18px;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+
+  .mobileOrderPage .tab {
+    flex: 0 0 auto;
+    min-width: 90px;
+    max-width: 145px;
+    flex-direction: row;
+    gap: 0.35rem;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.66rem;
+    text-align: left;
+  }
+
+  .mobileOrderPage .tab .icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  .mobileOrderPage .tabCount {
+    min-width: 17px;
+    height: 17px;
+    font-size: 0.58rem;
+  }
+
+  .mobileCartPage .tabs {
+    display: none;
+  }
+
+  .mobileCartPage .orderContent {
+    margin-top: 0;
+  }
+
+  .mobileCartPage .cartView {
+    gap: 0.9rem;
+  }
+
+  .mobileCartPage .cartItems {
+    gap: 0.65rem;
+  }
+
+  .mobileCartPage .cartItem {
+    grid-template-columns: clamp(92px, 20vw, 150px) minmax(0, 1fr) 36px;
+    align-items: center;
+    gap: clamp(0.45rem, 1.7vw, 0.8rem);
+    min-height: 124px;
+    padding: 0.55rem;
+    border: 1px solid #ffebe4;
+    border-radius: 22px;
+    background: rgb(255 253 252 / 94%);
+    box-shadow: 0 7px 20px rgb(119 54 34 / 6%);
+  }
+
+  .mobileCartPage .cartItem > img {
+    grid-row: 1;
+    width: 100%;
+    height: clamp(100px, 18vw, 140px);
+    border-radius: 17px;
+  }
+
+  .mobileCartPage .cartItemInfo {
+    display: flex;
+    align-self: stretch;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0;
+  }
+
+  .mobileCartPage .cartItemInfo h2 {
+    font-family: inherit;
+    font-size: clamp(0.9rem, 3.3vw, 1.25rem);
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+  }
+
+  .mobileCartPage .itemPrice {
+    margin-top: 0.1rem;
+    font-size: clamp(1rem, 4vw, 1.35rem);
+    font-weight: 800;
+  }
+
+  .mobileCartPage .quantityControl {
+    align-self: flex-end;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding: 0.12rem 0.35rem;
+    border-radius: 999px;
+    background: #ffebe4;
+  }
+
+  .mobileCartPage .quantityControl button {
+    width: 30px;
+    height: 30px;
+    background: transparent;
+    color: #ed6137;
+  }
+
+  .mobileCartPage .quantityControl .icon {
+    width: 20px;
+    height: 20px;
+    stroke-width: 2.3;
+  }
+
+  .mobileCartPage .quantityControl > span {
+    min-width: 1.15rem;
+    font-size: 0.9rem;
+  }
+
+  .mobileCartPage .itemTotal {
+    display: none;
+  }
+
+  .mobileCartPage .removeButton {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    width: 37px;
+    height: 37px;
+    background: #fff4ef;
+    color: #713e2d;
+  }
+
+  .mobileCartPage .removeButton .icon {
+    display: none;
+  }
+
+  .mobileCartPage .removeButton::before {
+    content: '×';
+    font-size: 1.8rem;
+    line-height: 1;
+  }
+
+  .mobileCartPage .summary {
+    padding: 1rem;
+    border: 0;
+    border-radius: 25px;
+    background: linear-gradient(110deg, #ffe2d5, #ffebe3);
+    box-shadow: none;
+  }
+
+  .mobileCartPage .summary h2 {
+    margin-bottom: 0.55rem;
+    font-family: inherit;
+    font-size: clamp(1.3rem, 5vw, 1.65rem);
+  }
+
+  .mobileCartPage .summary > div:not(.summaryTotal) {
+    padding: 0.3rem 0;
+    font-size: 0.88rem;
+  }
+
+  .mobileCartPage .summaryTotal {
+    margin: 0.55rem -0.45rem 0;
+    padding: 0.65rem 0.5rem;
+    border-top: 1px solid rgb(224 144 116 / 50%);
+    border-radius: 13px;
+    background: rgb(255 205 185 / 48%);
+    font-family: inherit;
+    font-size: 1.2rem;
+  }
+
+  .mobileCartPage .summaryTotal strong {
+    color: #351c1a;
+    font-size: clamp(1.35rem, 5.4vw, 1.8rem);
+  }
+
+  .mobileCartPage .checkoutEmail {
+    gap: 0.4rem;
+    margin: 0.8rem 0;
+    font-size: 0.78rem;
+  }
+
+  .mobileCartPage .checkoutEmail input {
+    min-height: 46px;
+    border-color: #f3d9ce;
+    border-radius: 13px;
+    background: #fffaf7;
+  }
+
+  .mobileCartPage .checkoutEmail small {
+    font-size: 0.68rem;
+  }
+
+  .mobileCartPage .checkoutButton {
+    min-height: 58px;
+    margin-top: 0.55rem;
+    background: linear-gradient(100deg, #ff6934, #ff5722);
+    font-size: clamp(0.9rem, 3.5vw, 1.08rem);
+  }
+
+  .mobileCartPage .checkoutButton .icon {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .mobileCartPage .continueShopping {
+    min-height: 46px;
+    margin-top: 0.2rem;
+    border-color: #ffd2c3;
+    background: #fffaf7;
+    color: #783e2f;
+  }
+
+  .mobileCartPage .emptyState {
+    min-height: 320px;
+    margin-top: 0.5rem;
+    padding: 1.5rem 1rem;
+    border: 1px solid #ffebe4;
+    border-radius: 25px;
+    background: rgb(255 253 252 / 94%);
+  }
+
+  .mobileCartPage .emptyState h2 {
+    color: #351c1a;
+    font-size: 1.5rem;
+  }
+
+  .mobileCartPage .emptyState > a {
+    background: #f45e37;
+  }
+
+  .mobileCartPage .finalCta {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .mobileCheckoutTopbar {
+    grid-template-columns: 52px minmax(0, 1fr) clamp(92px, 25vw, 150px);
+    gap: 0.55rem;
+    min-height: 100px;
+  }
+
+  .checkoutHeaderTitle {
+    color: #351c1a;
+    font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    font-size: clamp(1.65rem, 6vw, 2.2rem);
+    letter-spacing: -0.04em;
+  }
+
+  .checkoutHeaderBrand {
+    display: block;
+    width: clamp(92px, 25vw, 150px);
+    justify-self: end;
+  }
+
+  .checkoutHeaderBrand img {
+    display: block;
+    width: 100%;
+    max-height: 78px;
+    object-fit: contain;
+  }
+
+  .mobileCheckoutPage .mobileOrderTitle,
+  .mobileCheckoutPage > .hero,
+  .mobileCheckoutPage .tabs,
+  .mobileCheckoutPage .finalCta {
+    display: none;
+  }
+
+  .mobileCheckoutPage .orderContent {
+    width: min(calc(100% - 1.5rem), 680px);
+    margin: 0 auto 1.25rem;
+  }
+
+  .mobileCheckoutPage .checkoutPage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+    width: 100%;
+    margin: 0 auto 1.25rem;
+  }
+
+  .mobileCheckoutPage .checkoutSection:first-child,
+  .mobileCheckoutPage .placeOrderButton,
+  .mobileCheckoutPage .secureCheckout,
+  .mobileCheckoutPage .checkoutPage > .checkoutError {
+    grid-column: auto;
+  }
+
+  .mobileCheckoutPage .checkoutSection {
+    padding: 0.9rem;
+    border: 0;
+    border-radius: 23px;
+    background: rgb(255 253 252 / 93%);
+    box-shadow: 0 6px 18px rgb(119 54 34 / 5%);
+  }
+
+  .mobileCheckoutPage .checkoutSection h2 {
+    margin-bottom: 0.65rem;
+    font-size: clamp(1.05rem, 4vw, 1.25rem);
+  }
+
+  .mobileCheckoutPage .checkoutContactDetails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mobileCheckoutPage .checkoutAddressFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mobileCheckoutPage .checkoutAddressFullWidth {
+    grid-column: auto;
+  }
+
+  .mobileCheckoutPage .saveCheckoutAddress {
+    width: 100%;
+  }
+
+  .mobileCheckoutPage .checkoutEmail {
+    margin: 0.55rem 0 0;
+  }
+
+  .mobileCheckoutPage .checkoutEmail input {
+    min-height: 46px;
+    border-color: #f3d9ce;
+    border-radius: 13px;
+    background: #fffaf7;
+  }
+
+  .mobileCheckoutPage .profilePrompt {
+    margin-bottom: 0;
+  }
+
+  .mobileCheckoutPage .checkoutItem {
+    grid-template-columns: 62px minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    padding: 0.55rem 0;
+  }
+
+  .mobileCheckoutPage .checkoutItem > img {
+    width: 62px;
+    height: 62px;
+    border-radius: 14px;
+  }
+
+  .mobileCheckoutPage .checkoutItemInfo strong {
+    font-size: 0.78rem;
+  }
+
+  .mobileCheckoutPage .checkoutItem .quantityControl {
+    gap: 0.1rem;
+  }
+
+  .mobileCheckoutPage .checkoutItem .quantityControl button {
+    width: 27px;
+    height: 27px;
+  }
+
+  .mobileCheckoutPage .checkoutTotals {
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+
+  .mobileCheckoutPage .checkoutTotal {
+    margin: 0.2rem -0.35rem 0;
+    padding: 0.65rem 0.5rem;
+    font-size: 0.95rem !important;
+  }
+
+  .mobileCheckoutPage .checkoutTotal strong {
+    font-size: 1.2rem;
+  }
+
+  .mobileCheckoutPage .bankTransferOption {
+    grid-template-columns: 22px minmax(0, 1fr);
+    padding: 0.65rem;
+  }
+
+  .mobileCheckoutPage .paymentAvailable {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .mobileCheckoutPage .placeOrderButton {
+    min-height: 58px;
+    margin: 0.2rem 0 0;
+    font-size: 1rem;
+  }
+
+  .mobileCheckoutPage .secureCheckout {
+    margin: -0.2rem 0 0.6rem;
   }
 }
 

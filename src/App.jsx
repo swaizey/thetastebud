@@ -47,7 +47,7 @@ function RequireAuth({ children, adminOnly = false }) {
   return children
 }
 
-function PublicChatLink() {
+function PublicChatLink({ mobileQuickNav = false }) {
   const [isVisible, setIsVisible] = useState(false)
   const hideTimeoutRef = useRef(null)
 
@@ -73,7 +73,7 @@ function PublicChatLink() {
 
   return (
     <Link
-      className={`${styles.chatLink} ${isVisible ? styles.chatLinkVisible : ''}`}
+      className={`${styles.chatLink} ${mobileQuickNav ? styles.chatLinkMobileNav : ''} ${isVisible ? styles.chatLinkVisible : ''}`}
       to="/messages"
       aria-label="Open inbox"
       aria-hidden={!isVisible}
@@ -90,6 +90,13 @@ function PublicChatLink() {
 function App() {
   const { pathname } = useLocation()
   const isStandalonePage = pathname.startsWith('/admin') || pathname === '/login' || pathname === '/register'
+  const isMessagesPage = pathname === '/messages' || pathname.startsWith('/messages/')
+  const isMobileAppPage = pathname === '/home'
+    || pathname === '/'
+    || pathname === '/menu'
+    || pathname === '/profile'
+    || pathname === '/order'
+    || isMessagesPage
 
   return (
     <>
@@ -131,8 +138,8 @@ function App() {
           <Route path="/coming-soon" element={<ComingSoon />} />
         </Routes>
       </Suspense>
-      {!isStandalonePage && <Footer />}
-      {!isStandalonePage && <PublicChatLink />}
+      {!isStandalonePage && <Footer mobileAppPage={isMobileAppPage} />}
+      {!isStandalonePage && <PublicChatLink mobileQuickNav={isMobileAppPage} />}
     </>
   )
 }

@@ -3,12 +3,12 @@ import AccountSidebar from './AccountSidebar.jsx'
 import styles from './Profile.module.css'
 import { useAccountProfile } from '../../hooks/useAccountProfile.js'
 
-function ProfilePageShell({ active, title, description, children }) {
+function ProfilePageShell({ active, title, description, mobileApp = false, children }) {
   const { profile } = useAccountProfile()
   const [firstWord, ...titleWords] = title.split(' ')
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${mobileApp ? styles.mobileAppPage : ''}`}>
       <section className={styles.hero} aria-label={title}>
         <img className={styles.heroImage} src={heroFood} alt="" />
         <div className={styles.heroShade} />

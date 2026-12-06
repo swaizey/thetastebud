@@ -17,9 +17,9 @@ const exploreLinks = [
   { label: 'Coming Soon', to: '/coming-soon' },
 ]
 
-function Footer() {
+function Footer({ mobileAppPage = false }) {
   return (
-    <footer className={styles.footer}>
+    <footer className={`${styles.footer} ${mobileAppPage ? styles.mobileAppFooter : ''}`}>
       <section className={styles.footerCta} aria-labelledby="footer-cta-title">
         <img className={styles.ctaIcon} src={fastShippingIcon} alt="" aria-hidden="true" />
         <div className={styles.ctaCopy}>

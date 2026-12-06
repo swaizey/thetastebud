@@ -8,11 +8,20 @@ import ewaAgoyin from '../assets/ewa agoyin.png'
 import grilledFish from '../assets/grilled fish.png'
 import grilledPork from '../assets/grilled pork.png'
 import pastaSpecial from '../assets/pastaspecial.png'
+import partyJollof from '../assets/partyjollof.png'
 import plainPasta from '../assets/plainpasta.png'
 import springRolls from '../assets/creamyspringrol.png'
 import plantain from '../assets/plantainspecia.png'
 
 export const menuProducts = [
+  {
+    id: 'jollof-rice-with-chicken',
+    name: 'Jollof Rice with Chicken',
+    description: 'Smoky party jollof served with grilled chicken and plantain.',
+    category: 'Local Favorites',
+    price: 7500,
+    image: partyJollof,
+  },
   {
     id: 'agoyin-special',
     name: 'Agoyin Special',

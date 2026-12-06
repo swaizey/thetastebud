@@ -56,6 +56,18 @@ function mapRemoteOrder(savedOrder, source) {
     createdAt: savedOrder.created_at,
     expectedDeliveryAt: savedOrder.expected_delivery_at,
     deliveryNote: savedOrder.delivery_note,
+    deliveryAddress: savedOrder.deliveryAddress
+      ? {
+        label: savedOrder.deliveryAddress.label || 'Home',
+        recipient: savedOrder.deliveryAddress.recipientName || '',
+        phone: savedOrder.deliveryAddress.recipientPhone || '',
+        address: savedOrder.deliveryAddress.addressLine || '',
+        city: savedOrder.deliveryAddress.city || '',
+        state: savedOrder.deliveryAddress.region || '',
+        country: savedOrder.deliveryAddress.country || '',
+        deliveryInstructions: savedOrder.deliveryAddress.deliveryInstructions || '',
+      }
+      : null,
     subtotal: Number(savedOrder.subtotal_minor) / 100,
     deliveryFee: Number(savedOrder.delivery_fee_minor) / 100,
     total: Number(savedOrder.total_minor) / 100,
@@ -217,6 +229,15 @@ function OrderDetails() {
               </p>
             )}
             {order.deliveryNote && <p className={styles.deliveryNote}>Delivery note: {order.deliveryNote}</p>}
+            {order.deliveryAddress && (
+              <p className={styles.deliveryNote}>
+                Delivering to {order.deliveryAddress.recipient}: {order.deliveryAddress.address},
+                {' '}{order.deliveryAddress.city}, {order.deliveryAddress.state}, {order.deliveryAddress.country}
+                {order.deliveryAddress.deliveryInstructions
+                  ? ` · ${order.deliveryAddress.deliveryInstructions}`
+                  : ''}
+              </p>
+            )}
           </div>
         </section>
 

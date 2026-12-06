@@ -1,5 +1,7 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 import styles from './Home.module.css'
+import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import agoyinSpecial from '../../assets/agoyinspecial.png'
 import catererImage from '../../assets/caterer.png'
 import cateringChef from '../../assets/dishes-optimized.jpg'
@@ -12,6 +14,8 @@ import grilledBeef from '../../assets/grilledbeef.png'
 import heroVideo from '../../assets/home-hero.mp4'
 import plainPasta from '../../assets/plainpasta.png'
 import customerThree from '../../assets/story-ken.jpg'
+import { menuProducts } from '../../data/menuProducts.js'
+import { readCart, saveCart } from '../../utils/orderStorage.js'
 
 const menuCategories = [
   { name: 'Local Favorites', description: 'Traditional & hearty', image: agoyinSpecial },
@@ -47,9 +51,110 @@ const testimonials = [
   },
 ]
 
+const featuredProduct = menuProducts.find(({ id }) => id === 'jollof-rice-with-chicken')
+const mobileMenuProducts = ['grilled-fish', 'pasta-special']
+  .map((id) => menuProducts.find((product) => product.id === id))
+  .filter(Boolean)
+
 function Home() {
+  const navigate = useNavigate()
+  const [mobileSearch, setMobileSearch] = useState('')
+  const [cartNotice, setCartNotice] = useState('')
+
+  const searchMenu = (event) => {
+    event.preventDefault()
+    navigate('/menu', { state: { search: mobileSearch.trim() } })
+  }
+
+  const addToCart = (product) => {
+    const cart = readCart()
+    const existingItem = cart.find((item) => item.id === product.id)
+    saveCart(existingItem
+      ? cart.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
+      : [...cart, { ...product, quantity: 1 }])
+    setCartNotice(`${product.name} added to your order.`)
+  }
+
   return (
     <main className={styles.page}>
+      <div className={styles.mobileSearch}>
+        <form className={styles.mobileSearchForm} role="search" onSubmit={searchMenu}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m16 16 4 4" />
+          </svg>
+          <label className={styles.screenReaderOnly} htmlFor="mobile-home-search">Search meals</label>
+          <input
+            id="mobile-home-search"
+            type="search"
+            placeholder="Search for delicious meals..."
+            value={mobileSearch}
+            onChange={(event) => setMobileSearch(event.target.value)}
+          />
+        </form>
+      </div>
+
+      <section className={styles.mobileFeatured} aria-label="Featured dish">
+        <img className={styles.mobileFeaturedImage} src={featuredProduct.image} alt="" fetchPriority="high" />
+        <span className={styles.popularBadge}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5c.5 4-3 4.5-2 7.5-1.6-.7-2.2-2-2-3.5C6 9 5 12 5 14.5a7 7 0 0 0 14 0c0-4-2.5-8.8-5.5-12Z" /></svg>
+          Popular
+        </span>
+        <div className={styles.mobileFeaturedText}>
+          <h1>{featuredProduct.name}</h1>
+          <strong>₦{featuredProduct.price.toLocaleString('en-NG')}</strong>
+        </div>
+        <button
+          className={styles.mobileAddButton}
+          type="button"
+          aria-label={`Add ${featuredProduct.name} to cart`}
+          onClick={() => addToCart(featuredProduct)}
+        >
+          <span aria-hidden="true">+</span>
+        </button>
+      </section>
+
+      <p className={styles.screenReaderOnly} role="status" aria-live="polite">{cartNotice}</p>
+
+      <section className={styles.mobileMenu} aria-labelledby="mobile-menu-title">
+        <div className={styles.mobileMenuHeading}>
+          <h2 id="mobile-menu-title">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M8 27h32l-3 9H11zM12 25a12 12 0 0 1 24 0M24 13V9m0 0a3 3 0 1 0-3-3" />
+              <path d="M7 39h34" />
+            </svg>
+            Our Menu
+          </h2>
+          <Link to="/menu">See All <span aria-hidden="true">→</span></Link>
+        </div>
+        <div className={styles.mobileProductRail}>
+          {mobileMenuProducts.map((product) => (
+            <article className={styles.mobileProductCard} key={product.id}>
+              <Link to="/menu" state={{ search: product.name }} aria-label={`View ${product.name}`}>
+                <img src={product.image} alt="" loading="lazy" />
+                <strong>{product.name}</strong>
+              </Link>
+              <span className={styles.mobileProductPrice}>₦{product.price.toLocaleString('en-NG')}</span>
+              <button
+                type="button"
+                aria-label={`Add ${product.name} to cart`}
+                onClick={() => addToCart(product)}
+              >
+                <span aria-hidden="true">+</span>
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <Link className={styles.mobileDeliveryBanner} to="/delivery">
+        <img src={fastShippingIcon} alt="" />
+        <span>Fast &amp; Reliable<strong>Delivery</strong></span>
+        <span className={styles.deliveryArrow} aria-hidden="true">→</span>
+      </Link>
+
+      <MobileQuickNav active="Home" />
+
       <section className={styles.hero} aria-labelledby="hero-title">
         <video
           className={styles.backgroundVideo}

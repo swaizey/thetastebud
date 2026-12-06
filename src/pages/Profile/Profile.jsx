@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import AccountSidebar from './AccountSidebar.jsx'
 import customerAvatar from '../../assets/customer2.png'
 import heroFood from '../../assets/partyjollof.png'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { useAccountProfile } from '../../hooks/useAccountProfile.js'
 import { usePushNotifications } from '../../hooks/usePushNotifications.js'
+import { useAuth } from '../../context/AuthContext.jsx'
+import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import { apiRequest } from '../../utils/api.js'
 import styles from './Profile.module.css'
 
@@ -45,6 +47,10 @@ function ProfileIcon({ name }) {
     edit: <><path d="m4 16-.8 4.8L8 20l11-11-4-4L4 16Z" /><path d="m13.5 6.5 4 4" /></>,
     camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3" /></>,
     arrow: <><path d="M4 12h15M13 6l6 6-6 6" /></>,
+    chevron: <path d="m9 5 7 7-7 7" />,
+    bell: <><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
+    message: <><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6a7.5 7.5 0 1 1 17-3.5Z" /><path d="M8 11h.01M12 11h.01M16 11h.01" /></>,
+    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
     headset: <><path d="M4 13v-2a8 8 0 0 1 16 0v2" /><path d="M4 12H3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v-7H4Zm16 0h1a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2v-7h1ZM18 19a6 6 0 0 1-6 3h-1" /></>,
   }
 
@@ -80,12 +86,22 @@ function statusLabel(status) {
 function CustomerProfile() {
   const { favorites } = useFavorites()
   const { profile } = useAccountProfile()
-  const { supported: pushSupported, subscribed: pushSubscribed, busy: pushBusy, message: pushMessage, toggle: togglePushNotifications } =
+  const { logout } = useAuth()
+  const navigate = useNavigate()
+  const {
+    supported: pushSupported,
+    subscribed: pushSubscribed,
+    busy: pushBusy,
+    loading: pushLoading,
+    message: pushMessage,
+    toggle: togglePushNotifications,
+  } =
     usePushNotifications('/push/config', '/push/subscriptions')
   const [orders, setOrders] = useState([])
   const [addresses, setAddresses] = useState([])
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState('')
+  const [mobileNotificationsOpen, setMobileNotificationsOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -119,8 +135,13 @@ function CustomerProfile() {
   const totalSpent = orders.reduce((total, order) => total + Number(order.total_minor || 0) / 100, 0)
   const defaultAddress = addresses.find((address) => address.is_default) || addresses[0]
 
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${styles.customerProfilePage}`}>
       <section className={styles.hero} aria-labelledby="profile-hero-title">
         <img className={styles.heroImage} src={heroFood} alt="" />
         <div className={styles.heroShade} />
@@ -241,6 +262,99 @@ function CustomerProfile() {
         </div>
       </div>
 
+      <div className={styles.mobileProfile}>
+        <section className={styles.mobileProfileIntro} aria-labelledby="mobile-profile-name">
+          <Link className={styles.mobileAvatarWrap} to="/profile/edit" state={{ profile }} aria-label="Edit profile photo">
+            <img src={profile.photo || customerAvatar} alt="" />
+            <span className={styles.mobileCameraBadge}><ProfileIcon name="camera" /></span>
+          </Link>
+          <h1 id="mobile-profile-name">{profile.name || 'Your Profile'}</h1>
+          <p>{profile.email}</p>
+          <span className={styles.mobileMemberBadge}><span />Active Member</span>
+        </section>
+
+        <section className={styles.mobileMetrics} aria-label="Account summary">
+          <article className={styles.mobileMetric}>
+            <span className={styles.mobileMetricIcon}><ProfileIcon name="orders" /></span>
+            <strong>{dataLoading ? '…' : dataError ? '—' : orderCount}</strong>
+            <span>Total Orders</span>
+          </article>
+          <article className={styles.mobileMetric}>
+            <span className={`${styles.mobileMetricIcon} ${styles.mobileNairaIcon}`} aria-hidden="true">₦</span>
+            <strong>{dataLoading ? '…' : dataError ? '—' : formatAmount(totalSpent)}</strong>
+            <span>Total Spent</span>
+          </article>
+          <article className={styles.mobileMetric}>
+            <span className={styles.mobileMetricIcon}><ProfileIcon name="heart" /></span>
+            <strong>{favorites.length}</strong>
+            <span>Favorites</span>
+          </article>
+        </section>
+        {dataError && <p className={styles.mobileDataError} role="alert">{dataError}</p>}
+
+        <section className={styles.mobileActionGroup} aria-label="Account settings">
+          <Link className={styles.mobileAction} to="/profile/edit" state={{ profile }}>
+            <span className={styles.mobileActionIcon}><ProfileIcon name="profile" /></span>
+            <span className={styles.mobileActionText}><strong>Edit Profile</strong><span>Update your personal information</span></span>
+            <ProfileIcon name="chevron" />
+          </Link>
+          <Link className={styles.mobileAction} to="/profile/addresses" state={{ profile }}>
+            <span className={styles.mobileActionIcon}><ProfileIcon name="address" /></span>
+            <span className={styles.mobileActionText}><strong>Delivery Addresses</strong><span>Manage your delivery addresses</span></span>
+            <ProfileIcon name="chevron" />
+          </Link>
+          <Link className={styles.mobileAction} to="/coming-soon">
+            <span className={styles.mobileActionIcon}><ProfileIcon name="payment" /></span>
+            <span className={styles.mobileActionText}><strong>Payment Settings</strong><span>Manage your payment method</span></span>
+            <ProfileIcon name="chevron" />
+          </Link>
+        </section>
+
+        <section className={styles.mobileActionGroup} aria-label="Help and preferences">
+          <button
+            className={styles.mobileAction}
+            type="button"
+            aria-expanded={mobileNotificationsOpen}
+            aria-controls="mobile-push-preferences"
+            onClick={() => setMobileNotificationsOpen((open) => !open)}
+          >
+            <span className={styles.mobileActionIcon}><ProfileIcon name="bell" /></span>
+            <span className={styles.mobileActionText}><strong>Notifications</strong><span>Manage your notification preferences</span></span>
+            <ProfileIcon name="chevron" />
+          </button>
+          {mobileNotificationsOpen && (
+            <div className={styles.mobilePushPreferences} id="mobile-push-preferences">
+              <p>Receive order updates on this browser, even when the site is closed.</p>
+              {!pushSupported && <p role="status">Browser notifications are not supported here.</p>}
+              <button
+                className={styles.mobilePushButton}
+                type="button"
+                disabled={!pushSupported || pushBusy || pushLoading}
+                aria-pressed={pushSubscribed}
+                onClick={togglePushNotifications}
+              >
+                {pushBusy ? 'Updating…' : pushLoading ? 'Checking…' : pushSubscribed ? 'Disable notifications' : 'Enable notifications'}
+              </button>
+              {pushMessage && <p role="status">{pushMessage}</p>}
+            </div>
+          )}
+          <Link className={styles.mobileAction} to="/messages">
+            <span className={styles.mobileActionIcon}><ProfileIcon name="message" /></span>
+            <span className={styles.mobileActionText}><strong>Chat with Us</strong><span>Get help or send a message</span></span>
+            <ProfileIcon name="chevron" />
+          </Link>
+          <Link className={styles.mobileAction} to="/about">
+            <span className={styles.mobileActionIcon}><ProfileIcon name="info" /></span>
+            <span className={styles.mobileActionText}><strong>About The Taste Bud By Joy</strong><span>Learn more about us</span></span>
+            <ProfileIcon name="chevron" />
+          </Link>
+        </section>
+
+        <button className={styles.mobileLogout} type="button" onClick={handleLogout}>
+          <ProfileIcon name="logout" />Log Out
+        </button>
+      </div>
+      <MobileQuickNav active="Profile" />
     </main>
   )
 }

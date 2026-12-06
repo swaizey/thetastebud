@@ -236,6 +236,15 @@
   gap: 0.12rem;
 }
 
+.deliveryAddress > span > strong {
+  color: #302024;
+  font-size: 0.72rem;
+}
+
+.deliveryAddress > span > span {
+  overflow-wrap: anywhere;
+}
+
 .deliveryAddress small {
   line-height: 1.3;
 }

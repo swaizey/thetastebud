@@ -1,5 +1,5 @@
 .root {
-  position: fixed;
+  position: absolute;
   z-index: 45;
   top: 25px;
   right: max(1.5rem, calc((100% - 1360px) / 2));
@@ -313,10 +313,48 @@
 }
 
 @media (max-width: 800px) {
+  .menu {
+    display: none;
+  }
+
+  .cart {
+    display: none;
+  }
+
   .root {
     top: 17px;
     right: 4.7rem;
     z-index: 30;
+  }
+
+  .messages {
+    top: 1.45rem;
+    right: 1.15rem;
+  }
+
+  .messages .trigger {
+    border-color: #f0cbbd;
+    background: #fffaf7;
+    color: #683b2e;
+  }
+
+  .messages .count {
+    border-color: #fff5f1;
+  }
+
+  .home {
+    top: clamp(60px, calc(4vw + 44px), 75px);
+    right: 7.3rem;
+  }
+
+  .profile .trigger {
+    border-color: #f0cbbd;
+    background: #fffaf7;
+    color: #683b2e;
+  }
+
+  .profile .count {
+    border-color: #fff5f1;
   }
 
   .admin {

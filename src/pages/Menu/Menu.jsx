@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import styles from './Menu.module.css'
 import { readCart, saveCart } from '../../utils/orderStorage'
 import { useFavorites } from '../../hooks/useFavorites.js'
@@ -7,7 +8,7 @@ import heroDish from '../../assets/partyjollof.png'
 import { menuProducts as products } from '../../data/menuProducts'
 
 const categories = [
-  'All Items',
+  'All',
   'Local Favorites',
   'Swallows',
   'Pasta',
@@ -17,7 +18,7 @@ const categories = [
 
 function CategoryIcon({ category }) {
   const paths = {
-    'All Items': <><path d="M5 3v5M8 3v5M11 3v5M8 8v13M17 3c-2 2-2 5 0 7v11" /></>,
+    All: <><path d="M5 3v5M8 3v5M11 3v5M8 8v13M17 3c-2 2-2 5 0 7v11" /></>,
     'Local Favorites': <path d="M20.8 8.7c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11a4.7 4.7 0 0 1 8.8-2.2 4.7 4.7 0 0 1 8.8 2.2z" />,
     Swallows: <><path d="M3 13h18l-2 6H5z" /><path d="M5 10c1.5-3 3.8-4 7-4s5.5 1 7 4" /></>,
     Pasta: <><path d="M4 5c4 0 4 14 8 14S16 5 20 5" /><path d="M4 9c4 0 4 10 8 10s4-10 8-10" /></>,
@@ -33,8 +34,12 @@ function CategoryIcon({ category }) {
 }
 
 function Menu() {
-  const [activeCategory, setActiveCategory] = useState('All Items')
-  const [search, setSearch] = useState('')
+  const location = useLocation()
+  const [activeCategory, setActiveCategory] = useState('All')
+  const [filtersOpen, setFiltersOpen] = useState(true)
+  const [search, setSearch] = useState(() => (
+    typeof location.state?.search === 'string' ? location.state.search : ''
+  ))
   const { favorites, toggleFavorite } = useFavorites()
   const [cart, setCart] = useState(() =>
     Object.fromEntries(readCart().map(({ id, quantity }) => [id, quantity])),
@@ -49,7 +54,7 @@ function Menu() {
 
   const visibleProducts = products.filter((product) => {
     const matchesCategory =
-      activeCategory === 'All Items' || product.category === activeCategory
+      activeCategory === 'All' || product.category === activeCategory
     const query = search.trim().toLowerCase()
     const matchesSearch =
       !query ||
@@ -67,6 +72,10 @@ function Menu() {
 
   return (
     <main className={styles.page}>
+      <section className={styles.mobileTitle} aria-labelledby="mobile-menu-title">
+        <h1 id="mobile-menu-title">All Meals</h1>
+        <p>Delicious meals, made with love <span aria-hidden="true">❤️</span></p>
+      </section>
       <section className={styles.hero} aria-labelledby="menu-hero-title">
         <img className={styles.heroImage} src={heroDish} alt="" fetchPriority="high" />
         <div className={styles.heroOverlay} />
@@ -84,7 +93,39 @@ function Menu() {
       </section>
 
       <div className={styles.content}>
-        <nav className={styles.categoryBar} aria-label="Filter menu by category">
+        <div className={styles.mobileToolbar}>
+          <label className={styles.mobileSearchBox}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m16 16 4 4" />
+            </svg>
+            <span className={styles.srOnly}>Search meals</span>
+            <input
+              type="search"
+              placeholder="Search meals..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <button
+            className={styles.filterToggle}
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="menu-category-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16l-6.2 7.2v5.3l-3.6 1.8v-7.1L4 5Z" />
+            </svg>
+            Filter
+          </button>
+        </div>
+
+        <nav
+          className={`${styles.categoryBar} ${filtersOpen ? '' : styles.categoryBarCollapsed}`}
+          id="menu-category-filters"
+          aria-label="Filter menu by category"
+        >
           {categories.map((category) => (
             <button
               className={`${styles.categoryButton} ${activeCategory === category ? styles.categoryActive : ''}`}
@@ -190,6 +231,7 @@ function Menu() {
           </div>
         </section>
       </div>
+      <MobileQuickNav active="Orders" />
     </main>
   )
 }

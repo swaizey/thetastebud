@@ -4,6 +4,10 @@
   color: #281a1d;
 }
 
+.mobileProfile {
+  display: none;
+}
+
 .icon {
   flex: 0 0 19px;
   width: 19px;
@@ -858,6 +862,348 @@
     min-height: 28px;
     padding: 0.35rem 0.5rem;
     font-size: 0.56rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .mobileAppPage {
+    min-height: 100svh;
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse at 100% 4%, rgb(255 184 153 / 18%), transparent 30%),
+      radial-gradient(ellipse at 0% 100%, rgb(255 184 153 / 16%), transparent 28%),
+      #fff5f1;
+  }
+
+  .mobileAppPage > .hero {
+    display: none;
+  }
+
+  .mobileAppPage > .dashboard {
+    display: block;
+    width: min(calc(100% - 2rem), 720px);
+    margin: 0 auto;
+    padding: 0.25rem 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobileAppPage .sidebar {
+    display: none;
+  }
+
+  .mobileAppPage .mainColumn {
+    display: grid;
+    gap: 0.8rem;
+  }
+
+  .customerProfilePage {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse at 100% 4%, rgb(255 184 153 / 18%), transparent 30%),
+      radial-gradient(ellipse at 0% 100%, rgb(255 184 153 / 16%), transparent 28%),
+      #fff5f1;
+  }
+
+  .customerProfilePage > .hero,
+  .customerProfilePage > .dashboard {
+    display: none;
+  }
+
+  .mobileProfile {
+    display: grid;
+    gap: 1.15rem;
+    width: min(calc(100% - 2rem), 680px);
+    margin: 0 auto;
+    padding: 1.25rem 0 calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  .mobileProfileIntro {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .mobileAvatarWrap {
+    position: relative;
+    display: block;
+    width: clamp(132px, 28vw, 164px);
+    height: clamp(132px, 28vw, 164px);
+    margin-bottom: 0.7rem;
+    border: 8px solid #ffe4d8;
+    border-radius: 50%;
+    background: #f3ded4;
+  }
+
+  .mobileAvatarWrap > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .mobileCameraBadge {
+    position: absolute;
+    right: -0.15rem;
+    bottom: 0.1rem;
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border: 2px solid #fff5f1;
+    border-radius: 50%;
+    background: #f45e37;
+    color: #fff;
+    box-shadow: 0 3px 10px rgb(124 60 39 / 18%);
+  }
+
+  .mobileCameraBadge .icon {
+    width: 23px;
+    height: 23px;
+  }
+
+  .mobileProfileIntro h1 {
+    max-width: 100%;
+    color: #351c1a;
+    font-size: clamp(1.55rem, 5.2vw, 2rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .mobileProfileIntro > p {
+    margin-top: 0.25rem;
+    color: #75646a;
+    font-size: clamp(0.9rem, 3.2vw, 1.08rem);
+    overflow-wrap: anywhere;
+  }
+
+  .mobileMemberBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: #e6f4df;
+    color: #287339;
+    font-size: 0.85rem;
+    font-weight: 650;
+  }
+
+  .mobileMemberBadge > span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #2ead48;
+    box-shadow: 0 0 0 3px rgb(46 173 72 / 13%);
+  }
+
+  .mobileMetrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    min-height: 128px;
+    padding: 1rem 0.35rem;
+    border-radius: 26px;
+    background: linear-gradient(110deg, #ffe2d5, #ffebe3);
+  }
+
+  .mobileMetric {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.1rem 0.35rem;
+    text-align: center;
+  }
+
+  .mobileMetric + .mobileMetric {
+    border-left: 1px solid rgb(224 144 116 / 50%);
+  }
+
+  .mobileMetricIcon {
+    display: grid;
+    width: 29px;
+    height: 29px;
+    place-items: center;
+    color: #f45e37;
+  }
+
+  .mobileMetricIcon .icon {
+    width: 25px;
+    height: 25px;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 1.4;
+  }
+
+  .mobileNairaIcon {
+    font-size: 1.8rem;
+    font-weight: 800;
+  }
+
+  .mobileMetric strong {
+    max-width: 100%;
+    color: #351c1a;
+    font-size: clamp(0.9rem, 3.5vw, 1.25rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .mobileMetric > span:last-child {
+    color: #78686c;
+    font-size: clamp(0.63rem, 2.5vw, 0.8rem);
+  }
+
+  .mobileDataError {
+    margin-top: -0.5rem;
+    color: #a22620;
+    font-size: 0.82rem;
+    text-align: center;
+  }
+
+  .mobileActionGroup {
+    overflow: hidden;
+    border: 1px solid #ffebe4;
+    border-radius: 28px;
+    background: rgb(255 253 252 / 94%);
+    box-shadow: 0 8px 24px rgb(119 54 34 / 6%);
+  }
+
+  .mobileAction {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr) 1.25rem;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 82px;
+    padding: 0.75rem 1rem;
+    border: 0;
+    background: transparent;
+    color: #351c1a;
+    cursor: pointer;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .mobileAction + .mobileAction,
+  .mobilePushPreferences + .mobileAction {
+    border-top: 1px solid #f8e9e3;
+  }
+
+  .mobileAction:hover,
+  .mobileAction:focus-visible {
+    background: #fff8f5;
+  }
+
+  .mobileAction:focus-visible,
+  .mobileLogout:focus-visible,
+  .mobilePushButton:focus-visible {
+    outline: 3px solid #e85c34;
+    outline-offset: -3px;
+  }
+
+  .mobileActionIcon {
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    place-items: center;
+    color: #f45e37;
+  }
+
+  .mobileActionIcon .icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 1.45;
+  }
+
+  .mobileActionText {
+    display: grid;
+    min-width: 0;
+    gap: 0.2rem;
+  }
+
+  .mobileActionText strong {
+    color: #351c1a;
+    font-size: clamp(0.9rem, 3.6vw, 1.08rem);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .mobileActionText > span {
+    color: #776a71;
+    font-size: clamp(0.7rem, 2.8vw, 0.84rem);
+    line-height: 1.3;
+  }
+
+  .mobileAction > .icon {
+    width: 22px;
+    height: 22px;
+    color: #743b29;
+    stroke-width: 2.5;
+  }
+
+  .mobilePushPreferences {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0 1rem;
+    padding: 0.8rem 0 1rem 4.25rem;
+    border-top: 1px solid #f8e9e3;
+  }
+
+  .mobilePushPreferences p {
+    color: #75646a;
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .mobilePushButton {
+    justify-self: start;
+    min-height: 38px;
+    padding: 0.5rem 0.9rem;
+    border: 0;
+    border-radius: 999px;
+    background: #f45e37;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .mobilePushButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .mobileLogout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    width: min(80%, 390px);
+    min-height: 58px;
+    margin: 0.2rem auto 0.4rem;
+    border: 1.5px solid #f45e37;
+    border-radius: 999px;
+    background: transparent;
+    color: #e95632;
+    cursor: pointer;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
+  .mobileLogout .icon {
+    width: 24px;
+    height: 24px;
   }
 }
 

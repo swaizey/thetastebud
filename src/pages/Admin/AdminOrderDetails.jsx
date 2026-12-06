@@ -207,7 +207,7 @@ function AdminOrderDetails() {
   }
   const items = order.items || []
   const currency = order.currency || 'NGN'
-  const address = [order.address_line, order.city, order.region].filter(Boolean).join(', ') ||
+  const address = [order.address_line, order.city, order.region, order.country].filter(Boolean).join(', ') ||
     (isCheckoutOrder ? 'Not collected; confirm with the customer.' : 'No delivery address provided.')
   const expectedDelivery = draftDeliveryAt
     ? new Date(draftDeliveryAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
@@ -239,7 +239,13 @@ function AdminOrderDetails() {
             <p><DetailsIcon name="mail" />{order.customer_email}</p>
             <div className={styles.deliveryAddress}>
               <DetailsIcon name="pin" />
-              <span><small>Delivery Address</small>{address}</span>
+              <span>
+                <small>{order.address_label || 'Delivery Address'}</small>
+                {order.delivery_recipient_name && <strong>{order.delivery_recipient_name}</strong>}
+                <span>{address}</span>
+                {order.delivery_recipient_phone && <span>Delivery phone: {order.delivery_recipient_phone}</span>}
+                {order.delivery_instructions && <span>Instructions: {order.delivery_instructions}</span>}
+              </span>
             </div>
           </div>
         </section>

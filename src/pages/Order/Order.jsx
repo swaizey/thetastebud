@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react'
+import { nanoid } from 'nanoid'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useOrder } from '../../context/useOrder'
 import { useAuth } from '../../context/AuthContext.jsx'
+import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import { apiRequest, apiRequestAll } from '../../utils/api.js'
 import styles from './Order.module.css'
 import orderHero from '../../assets/orderhero.png'
+import logo from '../../assets/logo.png'
+import {
+  deduplicateAddresses,
+  readAddresses,
+  sameDeliveryAddress,
+  saveAddresses,
+} from '../../utils/accountStorage.js'
 import {
   createOrderId,
   readCart,
@@ -30,6 +39,17 @@ const statusLabels = {
   delivered: 'Delivered',
   cancelled: 'Cancelled',
   approved: 'Approved',
+}
+
+const emptyDeliveryAddress = {
+  label: 'Home',
+  recipient: '',
+  phone: '',
+  address: '',
+  city: '',
+  state: '',
+  country: 'Nigeria',
+  deliveryInstructions: '',
 }
 
 function statusBucket(status) {
@@ -61,6 +81,20 @@ function mapAccountOrder(record, existing) {
     statusValue: record.status,
     expectedDeliveryAt: record.expected_delivery_at,
     deliveryNote: record.delivery_note,
+    deliveryAddress: record.address_line
+      ? {
+        id: existing?.deliveryAddress?.id,
+        label: record.address_label || 'Home',
+        recipient: record.delivery_recipient_name || record.customer_name || '',
+        phone: record.delivery_recipient_phone || record.customer_phone || '',
+        address: record.address_line,
+        city: record.city || '',
+        state: record.region || '',
+        country: record.country || 'Nigeria',
+        deliveryInstructions: record.delivery_instructions || '',
+        isDefault: existing?.deliveryAddress?.isDefault || false,
+      }
+      : existing?.deliveryAddress,
     whatsappStatus: record.whatsapp_status || existing?.whatsappStatus,
     items,
   }
@@ -73,6 +107,20 @@ function splitFullName(fullName = '') {
 
 function normalizePhone(phone = '') {
   return phone.replace(/[^\d+]/g, '')
+}
+
+function toLocalDeliveryAddress(address) {
+  if (!address) return null
+  return {
+    label: address.label || 'Home',
+    recipient: address.recipientName || '',
+    phone: address.recipientPhone || '',
+    address: address.addressLine || '',
+    city: address.city || '',
+    state: address.region || '',
+    country: address.country || '',
+    deliveryInstructions: address.deliveryInstructions || '',
+  }
 }
 
 function isValidPhone(phone = '') {
@@ -88,10 +136,12 @@ function TabIcon({ name }) {
     cancelled: <path d="m6 6 12 12M18 6 6 18" />,
     card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
     bank: <><path d="m3 9 9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18M2 18h20" /></>,
+    checkmark: <path d="m5 12 4 4L19 6" />,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
     trash: <><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" /></>,
     minus: <path d="M5 12h14" />,
     plus: <path d="M12 5v14M5 12h14" />,
+    back: <><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></>,
   }
 
   return (
@@ -205,12 +255,35 @@ function Order() {
   const [activeTab, setActiveTab] = useState('cart')
   const [selectedOrderId, setSelectedOrderId] = useState(null)
   const [customerEmail, setCustomerEmail] = useState('')
+  const [deliveryDraftState, setDeliveryDraftState] = useState(null)
+  const [deliveryHistoryState, setDeliveryHistoryState] = useState(null)
   const [checkoutError, setCheckoutError] = useState('')
   const [checkoutNotice, setCheckoutNotice] = useState('')
   const [checkoutPending, setCheckoutPending] = useState(false)
   const [pendingCheckoutId, setPendingCheckoutId] = useState('')
   const [profileDraft, setProfileDraft] = useState(null)
   const [ordersSyncError, setOrdersSyncError] = useState('')
+
+  const savedDeliveryAddresses = userId ? readAddresses(userId) : []
+  const deliveryHistoryAddresses = deliveryHistoryState?.userId === userId
+    ? deliveryHistoryState.addresses
+    : []
+  const deliveryAddresses = deduplicateAddresses([
+    ...savedDeliveryAddresses,
+    ...deliveryHistoryAddresses,
+  ])
+  const preferredAddress = deliveryAddresses.find((address) => address.isDefault) || deliveryAddresses[0]
+  const currentDeliveryDraft = deliveryDraftState?.userId === userId ? deliveryDraftState : null
+  const selectedAddressId = currentDeliveryDraft?.selectedAddressId ?? preferredAddress?.id ?? ''
+  const deliveryAddress = currentDeliveryDraft?.deliveryAddress || (
+    preferredAddress
+      ? { ...emptyDeliveryAddress, ...preferredAddress }
+      : {
+        ...emptyDeliveryAddress,
+        recipient: user?.fullName || '',
+        phone: user?.phone || '',
+      }
+  )
 
   useEffect(() => {
     if (authLoading || !userId) return undefined
@@ -220,6 +293,23 @@ function Order() {
       try {
         const records = await apiRequestAll('/orders')
         if (!active) return
+        setDeliveryHistoryState({
+          userId,
+          addresses: records.flatMap((record) => record.address_line
+            ? [{
+              id: `order-${record.id}`,
+              label: record.address_label || 'Home',
+              recipient: record.delivery_recipient_name || record.customer_name || '',
+              phone: record.delivery_recipient_phone || record.customer_phone || '',
+              address: record.address_line,
+              city: record.city || '',
+              state: record.region || '',
+              country: record.country || 'Nigeria',
+              deliveryInstructions: record.delivery_instructions || '',
+              isDefault: false,
+            }]
+            : []),
+        })
         setOrders((currentOrders) => {
           const currentById = new Map(currentOrders.map((order) => [order.id, order]))
           const remoteOrders = records.map((record) => mapAccountOrder(record, currentById.get(record.id)))
@@ -264,6 +354,8 @@ function Order() {
     saveCart(nextCart)
   }
 
+  const clearCart = () => updateCart([])
+
   const changeQuantity = (itemId, difference) => {
     const nextCart = cart
       .map((item) =>
@@ -280,6 +372,87 @@ function Order() {
   const updateProfileDraft = (field, value) => {
     setProfileDraft({ ...currentProfileDraft, [field]: value })
     setCheckoutError('')
+  }
+
+  const updateDeliveryAddress = (field, value) => {
+    setDeliveryDraftState({
+      userId,
+      selectedAddressId,
+      deliveryAddress: { ...deliveryAddress, [field]: value },
+    })
+    setCheckoutError('')
+    setCheckoutNotice('')
+  }
+
+  const selectDeliveryAddress = (addressId) => {
+    const selected = deliveryAddresses.find((address) => address.id === addressId)
+    setDeliveryDraftState({
+      userId,
+      selectedAddressId: addressId,
+      deliveryAddress: selected
+        ? { ...emptyDeliveryAddress, ...selected }
+        : {
+          ...emptyDeliveryAddress,
+          recipient: user?.fullName || '',
+          phone: user?.phone || '',
+        },
+    })
+    setCheckoutError('')
+    setCheckoutNotice('')
+  }
+
+  const persistDeliveryAddress = () => {
+    if (!userId) {
+      setCheckoutError('Sign in before saving a delivery address.')
+      return null
+    }
+
+    const normalizedAddress = {
+      label: deliveryAddress.label.trim() || 'Home',
+      recipient: deliveryAddress.recipient.trim(),
+      phone: normalizePhone(deliveryAddress.phone),
+      address: deliveryAddress.address.trim(),
+      city: deliveryAddress.city.trim(),
+      state: deliveryAddress.state.trim(),
+      country: deliveryAddress.country.trim(),
+      deliveryInstructions: deliveryAddress.deliveryInstructions.trim(),
+    }
+    if (normalizedAddress.recipient.length < 2 || normalizedAddress.recipient.length > 120 ||
+      !isValidPhone(normalizedAddress.phone) || normalizedAddress.address.length < 5 ||
+      normalizedAddress.address.length > 300 || normalizedAddress.city.length < 2 ||
+      normalizedAddress.city.length > 100 || normalizedAddress.state.length < 2 ||
+      normalizedAddress.state.length > 100 || normalizedAddress.country.length < 2 ||
+      normalizedAddress.country.length > 80 || normalizedAddress.deliveryInstructions.length > 500) {
+      setCheckoutError('Complete each delivery address field with valid details before saving.')
+      return null
+    }
+
+    const duplicate = savedDeliveryAddresses.find((address) => sameDeliveryAddress(address, normalizedAddress))
+    const savedAddress = {
+      ...normalizedAddress,
+      id: duplicate?.id || nanoid(),
+      isDefault: duplicate?.isDefault || savedDeliveryAddresses.length === 0,
+    }
+    const nextAddresses = deduplicateAddresses([
+      savedAddress,
+      ...savedDeliveryAddresses.filter((address) => !sameDeliveryAddress(address, savedAddress)),
+    ])
+
+    try {
+      saveAddresses(userId, nextAddresses)
+    } catch (error) {
+      setCheckoutError(error.message || 'Unable to save your delivery address.')
+      return null
+    }
+
+    setDeliveryDraftState({
+      userId,
+      selectedAddressId: savedAddress.id,
+      deliveryAddress: savedAddress,
+    })
+    setCheckoutError('')
+    setCheckoutNotice('Delivery address saved to your address book.')
+    return savedAddress
   }
 
   const placeOrder = async (event) => {
@@ -315,6 +488,9 @@ function Order() {
       return
     }
 
+    const savedDeliveryAddress = persistDeliveryAddress()
+    if (!savedDeliveryAddress) return
+
     setCheckoutPending(true)
     setCheckoutError('')
     setCheckoutNotice('')
@@ -343,6 +519,16 @@ function Order() {
             menuItemId: item.id,
             quantity: item.quantity,
           })),
+          deliveryAddress: {
+            label: savedDeliveryAddress.label,
+            recipientName: savedDeliveryAddress.recipient,
+            recipientPhone: savedDeliveryAddress.phone,
+            addressLine: savedDeliveryAddress.address,
+            city: savedDeliveryAddress.city,
+            region: savedDeliveryAddress.state,
+            country: savedDeliveryAddress.country,
+            deliveryInstructions: savedDeliveryAddress.deliveryInstructions || null,
+          },
         }),
       })
       const savedOrder = response.data
@@ -369,6 +555,7 @@ function Order() {
         customerName: checkoutUser.fullName,
         customerEmail: checkoutUser.email,
         customerPhone: checkoutUser.phone,
+        deliveryAddress: toLocalDeliveryAddress(savedOrder.deliveryAddress) || savedDeliveryAddress,
         whatsappStatus: savedOrder.whatsappStatus,
       }
 
@@ -402,6 +589,20 @@ function Order() {
             menuItemId: item.id,
             quantity: item.quantity,
           })),
+          ...(selectedOrder.deliveryAddress
+            ? {
+              deliveryAddress: {
+                label: selectedOrder.deliveryAddress.label,
+                recipientName: selectedOrder.deliveryAddress.recipient,
+                recipientPhone: selectedOrder.deliveryAddress.phone,
+                addressLine: selectedOrder.deliveryAddress.address,
+                city: selectedOrder.deliveryAddress.city,
+                region: selectedOrder.deliveryAddress.state,
+                country: selectedOrder.deliveryAddress.country,
+                deliveryInstructions: selectedOrder.deliveryAddress.deliveryInstructions || null,
+              },
+            }
+            : {}),
         }),
       })
       const savedOrder = response.data
@@ -422,6 +623,7 @@ function Order() {
 
   const heroCopy = {
     cart: { eyebrow: 'Your Cart', firstLine: 'Good Food', secondLine: 'One Click Away', description: 'Review your items and proceed to checkout.' },
+    checkout: { eyebrow: 'Checkout', firstLine: 'Checkout', secondLine: '', description: 'Confirm your details and payment method.' },
     pending: { eyebrow: 'Order Updates', firstLine: 'Pending Orders', secondLine: '', description: 'Your orders that are being processed.' },
     approved: { eyebrow: 'Order Updates', firstLine: 'Approved Orders', secondLine: '', description: 'Orders that have been approved and are being processed.' },
     delivered: { eyebrow: 'Order Updates', firstLine: 'My Orders', secondLine: '', description: 'Track your orders and stay updated.' },
@@ -434,7 +636,47 @@ function Order() {
     : 'mailto:hello@thetastebud.ng?subject=Payment%20instructions'
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${styles.mobileOrderPage} ${activeTab === 'cart' ? styles.mobileCartPage : ''} ${activeTab === 'checkout' ? styles.mobileCheckoutPage : ''}`}>
+      <header className={styles.mobileOrderHeader}>
+        {activeTab === 'checkout' ? (
+          <div className={`${styles.mobileOrderTopbar} ${styles.mobileCheckoutTopbar}`}>
+            <button className={styles.mobileBackButton} type="button" onClick={() => setActiveTab('cart')} aria-label="Back to cart">
+              <TabIcon name="back" />
+            </button>
+            <h1 className={styles.checkoutHeaderTitle}>Checkout</h1>
+            <Link className={styles.checkoutHeaderBrand} to="/home" aria-label="The Taste Bud by Joy home">
+              <img src={logo} alt="The Taste Bud by Joy" />
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className={styles.mobileOrderTopbar}>
+              <Link className={styles.mobileBackButton} to="/menu" aria-label="Back to menu">
+                <TabIcon name="back" />
+              </Link>
+              <Link className={styles.mobileOrderBrand} to="/home" aria-label="The Taste Bud by Joy home">
+                <img src={logo} alt="The Taste Bud by Joy" />
+              </Link>
+              {activeTab === 'cart' && cart.length > 0 ? (
+                <button className={styles.clearCartButton} type="button" onClick={clearCart}>
+                  <TabIcon name="trash" />Clear Cart
+                </button>
+              ) : (
+                <span className={styles.mobileOrderTopbarSpacer} aria-hidden="true" />
+              )}
+            </div>
+            <div className={styles.mobileOrderTitle}>
+              <h1>{activeTab === 'cart' ? 'Your Cart' : heroCopy.firstLine}</h1>
+              <p>{activeTab === 'cart' ? 'Delicious meals, ready for you 😋' : heroCopy.description}</p>
+              {activeTab === 'cart' && (
+                <button className={styles.mobileViewOrders} type="button" onClick={() => setActiveTab('pending')}>
+                  View My Orders <span aria-hidden="true">→</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </header>
       <section className={styles.hero} aria-labelledby="order-page-title">
         <img className={styles.heroImage} src={orderHero} alt="" fetchPriority="high" />
         <div className={styles.heroOverlay} />
@@ -455,26 +697,28 @@ function Order() {
       </section>
 
       <div className={styles.orderContent}>
-        <nav className={styles.tabs} aria-label="Order sections">
-          {tabs.map(({ id, label, icon }) => {
-            const count = id === 'cart'
-              ? cart.reduce((itemCount, item) => itemCount + item.quantity, 0)
-              : orders.filter((order) => order.status === id).length
-            return (
-              <button
-                className={`${styles.tab} ${activeTab === id ? styles.activeTab : ''}`}
-                key={id}
-                type="button"
-                aria-pressed={activeTab === id}
-                onClick={() => setActiveTab(id)}
-              >
-                <TabIcon name={icon} />
-                <span>{label}</span>
-                {count > 0 && <span className={styles.tabCount}>{count}</span>}
-              </button>
-            )
-          })}
-        </nav>
+        {activeTab !== 'checkout' && (
+          <nav className={styles.tabs} aria-label="Order sections">
+            {tabs.map(({ id, label, icon }) => {
+              const count = id === 'cart'
+                ? cart.reduce((itemCount, item) => itemCount + item.quantity, 0)
+                : orders.filter((order) => order.status === id).length
+              return (
+                <button
+                  className={`${styles.tab} ${activeTab === id ? styles.activeTab : ''}`}
+                  key={id}
+                  type="button"
+                  aria-pressed={activeTab === id}
+                  onClick={() => setActiveTab(id)}
+                >
+                  <TabIcon name={icon} />
+                  <span>{label}</span>
+                  {count > 0 && <span className={styles.tabCount}>{count}</span>}
+                </button>
+              )
+            })}
+          </nav>
+        )}
 
         {ordersSyncError && activeTab !== 'cart' && (
           <p className={styles.checkoutError} role="alert">
@@ -523,11 +767,49 @@ function Order() {
                 ))}
               </div>
 
-              <form className={styles.summary} aria-labelledby="summary-title" onSubmit={placeOrder}>
+              <section className={styles.summary} aria-labelledby="summary-title">
                 <h2 id="summary-title">Order Summary</h2>
                 <div><span>Subtotal ({cart.reduce((count, item) => count + item.quantity, 0)} items)</span><strong>{money(subtotal)}</strong></div>
                 <div><span>Delivery Fee</span><strong>{money(deliveryFee)}</strong></div>
                 <div className={styles.summaryTotal}><span>Total</span><strong>{money(total)}</strong></div>
+                <button
+                  className={styles.checkoutButton}
+                  type="button"
+                  onClick={() => {
+                    setCheckoutError('')
+                    setCheckoutNotice('')
+                    setActiveTab('checkout')
+                  }}
+                  disabled={cart.length === 0}
+                >
+                  Proceed to Checkout <span aria-hidden="true">→</span>
+                </button>
+              </section>
+
+              <Link className={styles.continueShopping} to="/menu">
+                <span aria-hidden="true">←</span> Continue Shopping
+              </Link>
+            </section>
+          ) : (
+            <EmptyState
+              title="Your cart is waiting"
+              description="Browse our menu and add something delicious to your order."
+              action="Browse Menu"
+            />
+          )
+        )}
+
+        {activeTab === 'checkout' && (
+          cart.length > 0 ? (
+            <form className={styles.checkoutPage} onSubmit={placeOrder}>
+              <section className={styles.checkoutSection} aria-labelledby="checkout-contact-title">
+                <h2 id="checkout-contact-title"><TabIcon name="delivery" /> Contact & Delivery Details</h2>
+                {user && !requiresProfileUpdate && (
+                  <div className={styles.checkoutContactDetails}>
+                    <div><span>Name</span><strong>{user.fullName}</strong></div>
+                    <div><span>Phone</span><strong>{user.phone}</strong></div>
+                  </div>
+                )}
                 <label className={styles.checkoutEmail}>
                   <span>Email for your order code</span>
                   <input
@@ -595,16 +877,185 @@ function Order() {
                     </div>
                   </fieldset>
                 )}
-                {checkoutError && <p className={styles.checkoutError} role="alert">{checkoutError}</p>}
-                <button className={styles.checkoutButton} type="submit" disabled={authLoading || checkoutPending}>
-                  <TabIcon name="card" /> {authLoading ? 'Checking sign-in…' : checkoutPending ? 'Saving your order…' : 'Proceed to Checkout'} <span aria-hidden="true">→</span>
-                </button>
-              </form>
+                <div className={styles.checkoutAddressForm}>
+                  {deliveryAddresses.length > 0 ? (
+                    <label className={styles.checkoutAddressField}>
+                      <span>Previously saved delivery addresses</span>
+                      <select
+                        autoComplete="off"
+                        value={selectedAddressId}
+                        onChange={(event) => selectDeliveryAddress(event.target.value)}
+                      >
+                        <option value="">Enter a new delivery address</option>
+                        {deliveryAddresses.map((address) => (
+                          <option key={address.id} value={address.id}>
+                            {address.label}: {address.address}, {address.city}, {address.state}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <p className={styles.checkoutAddressHint}>
+                      Your saved delivery addresses will appear here next time.
+                    </p>
+                  )}
+                  <div className={styles.checkoutAddressFields}>
+                    <label className={styles.checkoutAddressField}>
+                      <span>Address label</span>
+                      <select
+                        name="deliveryAddressLabel"
+                        value={deliveryAddress.label}
+                        onChange={(event) => updateDeliveryAddress('label', event.target.value)}
+                      >
+                        <option>Home</option>
+                        <option>Work</option>
+                        <option>Other</option>
+                      </select>
+                    </label>
+                    <label className={styles.checkoutAddressField}>
+                      <span>Recipient name</span>
+                      <input
+                        autoComplete="name"
+                        maxLength={120}
+                        name="recipient"
+                        required={Boolean(user)}
+                        value={deliveryAddress.recipient}
+                        onChange={(event) => updateDeliveryAddress('recipient', event.target.value)}
+                      />
+                    </label>
+                    <label className={styles.checkoutAddressField}>
+                      <span>Delivery phone</span>
+                      <input
+                        autoComplete="tel"
+                        inputMode="tel"
+                        maxLength={24}
+                        name="deliveryPhone"
+                        required={Boolean(user)}
+                        type="tel"
+                        value={deliveryAddress.phone}
+                        onChange={(event) => updateDeliveryAddress('phone', event.target.value)}
+                      />
+                    </label>
+                    <label className={`${styles.checkoutAddressField} ${styles.checkoutAddressFullWidth}`}>
+                      <span>Street address</span>
+                      <input
+                        autoComplete="street-address"
+                        maxLength={300}
+                        minLength={5}
+                        name="deliveryAddress"
+                        required={Boolean(user)}
+                        value={deliveryAddress.address}
+                        onChange={(event) => updateDeliveryAddress('address', event.target.value)}
+                      />
+                    </label>
+                    <label className={styles.checkoutAddressField}>
+                      <span>City</span>
+                      <input
+                        autoComplete="address-level2"
+                        maxLength={100}
+                        minLength={2}
+                        name="deliveryCity"
+                        required={Boolean(user)}
+                        value={deliveryAddress.city}
+                        onChange={(event) => updateDeliveryAddress('city', event.target.value)}
+                      />
+                    </label>
+                    <label className={styles.checkoutAddressField}>
+                      <span>State / Region</span>
+                      <input
+                        autoComplete="address-level1"
+                        maxLength={100}
+                        minLength={2}
+                        name="deliveryState"
+                        required={Boolean(user)}
+                        value={deliveryAddress.state}
+                        onChange={(event) => updateDeliveryAddress('state', event.target.value)}
+                      />
+                    </label>
+                    <label className={styles.checkoutAddressField}>
+                      <span>Country</span>
+                      <input
+                        autoComplete="country-name"
+                        maxLength={80}
+                        minLength={2}
+                        name="deliveryCountry"
+                        required={Boolean(user)}
+                        value={deliveryAddress.country}
+                        onChange={(event) => updateDeliveryAddress('country', event.target.value)}
+                      />
+                    </label>
+                    <label className={`${styles.checkoutAddressField} ${styles.checkoutAddressFullWidth}`}>
+                      <span>Delivery instructions <span className={styles.checkoutOptional}>(optional)</span></span>
+                      <textarea
+                        maxLength={500}
+                        name="deliveryInstructions"
+                        rows={3}
+                        value={deliveryAddress.deliveryInstructions}
+                        onChange={(event) => updateDeliveryAddress('deliveryInstructions', event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <button
+                    className={styles.saveCheckoutAddress}
+                    type="button"
+                    onClick={persistDeliveryAddress}
+                  >
+                    Save address to my delivery addresses
+                  </button>
+                  {checkoutNotice && (
+                    <p className={styles.checkoutAddressNotice} role="status">{checkoutNotice}</p>
+                  )}
+                </div>
+              </section>
 
-              <Link className={styles.continueShopping} to="/menu">
-                <span aria-hidden="true">←</span> Continue Shopping
-              </Link>
-            </section>
+              <section className={styles.checkoutSection} aria-labelledby="checkout-order-title">
+                <h2 id="checkout-order-title"><TabIcon name="cart" /> Your Order</h2>
+                <div className={styles.checkoutItems}>
+                  {cart.map((item) => (
+                    <article className={styles.checkoutItem} key={item.id}>
+                      <img src={item.image} alt={item.name} />
+                      <div className={styles.checkoutItemInfo}>
+                        <strong>{item.name}</strong>
+                        <span>{money(item.price)}</span>
+                      </div>
+                      <div className={styles.quantityControl} aria-label={`${item.name} quantity`}>
+                        <button type="button" aria-label={`Decrease ${item.name} quantity`} onClick={() => changeQuantity(item.id, -1)}>
+                          <TabIcon name="minus" />
+                        </button>
+                        <span aria-live="polite">{item.quantity}</span>
+                        <button type="button" aria-label={`Increase ${item.name} quantity`} onClick={() => changeQuantity(item.id, 1)}>
+                          <TabIcon name="plus" />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <div className={styles.checkoutTotals}>
+                  <div><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
+                  <div><span>Delivery Fee</span><strong>{money(deliveryFee)}</strong></div>
+                  <div className={styles.checkoutTotal}><span>Total Amount</span><strong>{money(total)}</strong></div>
+                </div>
+              </section>
+
+              <section className={styles.checkoutSection} aria-labelledby="checkout-payment-title">
+                <h2 id="checkout-payment-title"><TabIcon name="bank" /> Payment Method</h2>
+                <div className={styles.bankTransferOption}>
+                  <span className={styles.selectedPayment}><TabIcon name="checkmark" /></span>
+                  <div>
+                    <strong>Bank Transfer</strong>
+                    <p>Payment instructions and your order reference appear after placing your order.</p>
+                  </div>
+                  <span className={styles.paymentAvailable}>Available</span>
+                </div>
+              </section>
+
+              {checkoutError && <p className={styles.checkoutError} role="alert">{checkoutError}</p>}
+              <button className={`${styles.checkoutButton} ${styles.placeOrderButton}`} type="submit" disabled={authLoading || checkoutPending}>
+                <TabIcon name="checkmark" />
+                {authLoading ? 'Checking sign-in…' : checkoutPending ? 'Saving your order…' : 'Place Order'}
+              </button>
+              <p className={styles.secureCheckout}><span aria-hidden="true">🔒</span> Your order is processed securely.</p>
+            </form>
           ) : (
             <EmptyState
               title="Your cart is waiting"
@@ -708,6 +1159,23 @@ function Order() {
                 </div>
               </section>
 
+              {selectedOrder.deliveryAddress && (
+                <section className={styles.paymentNotesSection} aria-labelledby="payment-delivery-title">
+                  <h2 id="payment-delivery-title"><TabIcon name="delivery" /> Delivery Address</h2>
+                  <p>
+                    <strong>{selectedOrder.deliveryAddress.recipient}</strong>
+                    {' · '}{selectedOrder.deliveryAddress.phone}
+                  </p>
+                  <p>
+                    {selectedOrder.deliveryAddress.address}, {selectedOrder.deliveryAddress.city},
+                    {' '}{selectedOrder.deliveryAddress.state}, {selectedOrder.deliveryAddress.country}
+                  </p>
+                  {selectedOrder.deliveryAddress.deliveryInstructions && (
+                    <p>Instructions: {selectedOrder.deliveryAddress.deliveryInstructions}</p>
+                  )}
+                </section>
+              )}
+
               <section className={styles.paymentNotesSection} aria-labelledby="payment-notes-title">
                 <h2 id="payment-notes-title"><span aria-hidden="true">!</span> Important Notes:</h2>
                 <ul className={styles.paymentNotes}>
@@ -734,7 +1202,7 @@ function Order() {
         )}
       </div>
 
-      {activeTab !== 'payment' && (
+      {activeTab !== 'payment' && activeTab !== 'checkout' && (
         <section className={styles.finalCta} aria-labelledby="order-cta-title">
           <span className={styles.ctaIcon} aria-hidden="true">
             <svg viewBox="0 0 48 48">
@@ -750,6 +1218,7 @@ function Order() {
           <Link to="/delivery">Order for Delivery <span aria-hidden="true">→</span></Link>
         </section>
       )}
+      {activeTab !== 'checkout' && <MobileQuickNav active="Orders" />}
     </main>
   )
 }

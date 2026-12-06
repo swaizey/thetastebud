@@ -4,6 +4,10 @@
   color: #fff3e8;
 }
 
+.mobileAppFooter {
+  display: block;
+}
+
 .footerCta {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -170,6 +174,12 @@
     flex-direction: column;
     width: calc(100% - 2rem);
     font-size: 0.68rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .mobileAppFooter {
+    display: none;
   }
 }
 

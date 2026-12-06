@@ -4,6 +4,7 @@ import ProfilePageShell from '../Profile/ProfilePageShell.jsx'
 import styles from './MessagePages.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 import { MAX_IMAGE_SIZE_BYTES } from '../../utils/videoProcessing.js'
+import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 
 function formatSentAt(date) {
   return new Date(date).toLocaleString('en-NG', {
@@ -285,13 +286,17 @@ function Chat({ isAdmin = false }) {
   }
 
   return (
+    <>
     <ProfilePageShell
       active="messages"
       title="Conversation"
       description="Continue your conversation with our support team."
+      mobileApp
     >
       {chatContent}
     </ProfilePageShell>
+    <MobileQuickNav active="Chat" />
+    </>
   )
 }
 

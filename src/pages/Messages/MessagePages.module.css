@@ -85,6 +85,15 @@
   font-weight: 800;
 }
 
+.conversationAvatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0.2rem;
+  border-radius: inherit;
+  object-fit: contain;
+}
+
 .conversationCopy {
   display: grid;
   min-width: 0;
@@ -652,6 +661,283 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.mobileInboxHeading,
+.chatSearch,
+.composeButton {
+  display: none;
+}
+
+.refreshButton {
+  margin-top: 0.7rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #e8d8d1;
+  border-radius: 9px;
+  background: #fff;
+  color: #604d50;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.72rem;
+}
+
+.refreshButton:focus-visible,
+.composeButton:focus-visible,
+.needHelp:focus-visible {
+  outline: 3px solid #e85c34;
+  outline-offset: 3px;
+}
+
+@media (max-width: 800px) {
+  .customerInboxPanel {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobileInboxHeading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.7rem;
+    padding: 0.65rem 0 1rem;
+  }
+
+  .mobileInboxHeading h1 {
+    color: #291a17;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(2rem, 7vw, 2.45rem);
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+
+  .mobileInboxHeading p {
+    margin-top: 0.45rem;
+    color: #75646a;
+    font-size: clamp(0.9rem, 3vw, 1.05rem);
+    line-height: 1.35;
+  }
+
+  .needHelp {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 42px;
+    padding: 0.55rem 0.8rem;
+    border-radius: 999px;
+    background: #ffe4d9;
+    color: #e85c34;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .needHelp svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+
+  .chatSearch {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 54px;
+    margin-bottom: 0.85rem;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid #ffebe5;
+    border-radius: 999px;
+    background: rgb(255 253 252 / 91%);
+    box-shadow: 0 5px 16px rgb(119 54 34 / 5%);
+    color: #94452e;
+  }
+
+  .chatSearch svg {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+
+  .chatSearch input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #382025;
+    font: inherit;
+    font-size: 0.95rem;
+  }
+
+  .chatSearch input::placeholder {
+    color: #887b80;
+  }
+
+  .customerInboxPanel > .panelHeading {
+    display: none;
+  }
+
+  .customerInboxPanel .conversationList {
+    gap: 0.65rem;
+  }
+
+  .customerInboxPanel .conversationItem {
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    min-height: 86px;
+    padding: 0.7rem;
+    border: 1px solid #ffebe5;
+    border-radius: 25px;
+    background: rgb(255 253 252 / 88%);
+    box-shadow: 0 6px 18px rgb(119 54 34 / 5%);
+  }
+
+  .customerInboxPanel .conversationAvatar {
+    width: 58px;
+    height: 58px;
+    flex-basis: 58px;
+    background: #ffe7dd;
+  }
+
+  .customerInboxPanel .conversationCopy {
+    gap: 0.24rem;
+  }
+
+  .customerInboxPanel .conversationTopline {
+    gap: 0.35rem;
+  }
+
+  .customerInboxPanel .conversationTopline strong {
+    font-size: 0.91rem;
+  }
+
+  .customerInboxPanel .conversationTopline time {
+    color: #817780;
+    font-size: 0.65rem;
+  }
+
+  .customerInboxPanel .conversationSubline,
+  .customerInboxPanel .conversationPreview {
+    color: #756b73;
+    font-size: 0.76rem;
+    line-height: 1.35;
+  }
+
+  .customerInboxPanel .conversationPreview {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .customerInboxPanel .unreadCount {
+    align-self: center;
+    min-width: 1.55rem;
+    height: 1.55rem;
+    background: #f45b39;
+    font-size: 0.72rem;
+  }
+
+  .customerInboxPanel .conversationArrow {
+    display: none;
+  }
+
+  .customerInboxPanel .emptyInbox {
+    padding: 2.25rem 1rem;
+    border: 1px solid #ffebe5;
+    border-radius: 24px;
+    background: rgb(255 253 252 / 88%);
+  }
+
+  .customerInboxPanel .refreshButton {
+    width: 100%;
+    min-height: 42px;
+    margin-top: 0.8rem;
+    border-color: #f2d8cd;
+    border-radius: 999px;
+    background: #fffaf7;
+  }
+
+  .composeButton {
+    position: fixed;
+    z-index: 24;
+    right: max(1.1rem, calc((100% - 680px) / 2));
+    bottom: calc(94px + env(safe-area-inset-bottom));
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ff714e, #f34d2b);
+    box-shadow: 0 7px 20px rgb(164 62 35 / 25%);
+    color: #fff;
+  }
+
+  .composeButton svg {
+    width: 27px;
+    height: 27px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+
+  .chatPanel {
+    min-height: min(660px, calc(100dvh - 190px));
+    border-radius: 22px;
+  }
+
+  .chatHeader {
+    flex-wrap: wrap;
+    padding: 0.8rem;
+  }
+
+  .chatSubject {
+    flex-basis: 100%;
+    margin-left: 3.1rem;
+    text-align: left;
+  }
+
+  .messageThread {
+    min-height: 280px;
+    max-height: min(56dvh, 520px);
+    padding: 0.8rem;
+  }
+
+  .replyForm {
+    padding: 0.7rem;
+  }
+
+  .replyForm textarea {
+    min-height: 48px;
+  }
+
+  .replyActions {
+    gap: 0.4rem;
+  }
+
+  .replyActions > span {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 @media (max-width: 560px) {

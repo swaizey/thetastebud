@@ -3,6 +3,24 @@
   background: #fff3e8;
 }
 
+.mobileSearch,
+.mobileFeatured,
+.mobileMenu,
+.mobileDeliveryBanner {
+  display: none;
+}
+
+.screenReaderOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 .hero {
   position: relative;
   isolation: isolate;
@@ -815,6 +833,331 @@
   .reviewCard {
     min-height: 0;
   }
+}
+
+@media (max-width: 800px) {
+  .page {
+    min-height: 100svh;
+    padding-bottom: 7rem;
+    background: #fff4ef;
+    color: #381b10;
+  }
+
+  .hero,
+  .benefits,
+  .menuSection,
+  .cateringSection,
+  .aboutSection,
+  .reviewsSection {
+    display: none;
+  }
+
+  .mobileSearch {
+    display: block;
+    padding: 0 1.15rem 0.9rem;
+    background: #fff4ef;
+  }
+
+  .mobileSearchForm {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 54px;
+    padding: 0 1rem;
+    border: 1px solid #ffe1d5;
+    border-radius: 999px;
+    background: #fffdfc;
+    box-shadow: 0 5px 16px rgb(124 60 39 / 6%);
+  }
+
+  .mobileSearchForm svg {
+    flex: 0 0 25px;
+    width: 25px;
+    height: 25px;
+    fill: none;
+    stroke: #713e2d;
+    stroke-linecap: round;
+    stroke-width: 2.3;
+  }
+
+  .mobileSearchForm input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #381b10;
+    font: inherit;
+    font-size: 0.94rem;
+  }
+
+  .mobileSearchForm input::placeholder {
+    color: #85746f;
+    opacity: 1;
+  }
+
+  .mobileSearchForm:focus-within {
+    border-color: #ff9a76;
+    box-shadow: 0 0 0 3px rgb(255 154 118 / 18%);
+  }
+
+  .mobileFeatured {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    width: calc(100% - 2.3rem);
+    height: clamp(225px, 60vw, 390px);
+    margin: 0.15rem auto 1.8rem;
+    overflow: hidden;
+    border-radius: 24px;
+    background: #32160c;
+    box-shadow: 0 10px 24px rgb(94 40 19 / 15%);
+    color: #fff9f5;
+  }
+
+  .mobileFeatured::after {
+    position: absolute;
+    z-index: 0;
+    inset: 30% 0 0;
+    background: linear-gradient(0deg, rgb(29 12 6 / 94%), rgb(29 12 6 / 5%));
+    content: '';
+  }
+
+  .mobileFeaturedImage {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .popularBadge {
+    position: absolute;
+    z-index: 1;
+    top: 1rem;
+    right: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.6rem 0.85rem;
+    border-radius: 999px;
+    background: #fffaf7;
+    color: #32160c;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .popularBadge svg {
+    width: 19px;
+    height: 19px;
+    fill: #f45b39;
+  }
+
+  .mobileFeaturedText {
+    position: absolute;
+    z-index: 1;
+    right: 5rem;
+    bottom: 1.1rem;
+    left: 1rem;
+  }
+
+  .mobileFeaturedText h1 {
+    margin: 0 0 0.3rem;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(1.25rem, 5vw, 1.8rem);
+    line-height: 1.1;
+  }
+
+  .mobileFeaturedText strong {
+    color: #ffad8b;
+    font-size: 1.1rem;
+  }
+
+  .mobileAddButton,
+  .mobileProductCard > button {
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #ff9878;
+    color: white;
+    cursor: pointer;
+    font-family: Arial, sans-serif;
+    font-weight: 400;
+    transition: transform 160ms ease, background-color 160ms ease;
+  }
+
+  .mobileAddButton {
+    position: absolute;
+    z-index: 1;
+    right: 0.9rem;
+    bottom: 0.85rem;
+    width: 52px;
+    height: 52px;
+    font-size: 2rem;
+  }
+
+  .mobileAddButton:hover,
+  .mobileProductCard > button:hover {
+    transform: scale(1.06);
+    background: #f27755;
+  }
+
+  .mobileMenu {
+    display: block;
+    margin: 0 auto 1.55rem;
+  }
+
+  .mobileMenuHeading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0 1.15rem 0.8rem;
+  }
+
+  .mobileMenuHeading h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0;
+    color: #492316;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(1.35rem, 5vw, 1.75rem);
+  }
+
+  .mobileMenuHeading h2 svg {
+    width: 36px;
+    height: 36px;
+    fill: none;
+    stroke: #e96742;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+  }
+
+  .mobileMenuHeading > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #492316;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .mobileProductRail {
+    display: grid;
+    grid-auto-columns: 46%;
+    grid-auto-flow: column;
+    gap: 0.7rem;
+    padding: 0.25rem 1.15rem 0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .mobileProductRail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobileProductCard {
+    position: relative;
+    min-width: 0;
+    padding: 0.55rem 0.55rem 0.7rem;
+    border: 1px solid #ffe2d6;
+    border-radius: 20px;
+    background: #fffaf7;
+    box-shadow: 0 5px 14px rgb(124 60 39 / 8%);
+    scroll-snap-align: start;
+  }
+
+  .mobileProductCard > a {
+    display: grid;
+    gap: 0.5rem;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .mobileProductCard img {
+    width: 100%;
+    height: clamp(88px, 24vw, 132px);
+    border-radius: 14px;
+    object-fit: cover;
+  }
+
+  .mobileProductCard > a strong {
+    display: block;
+    min-height: 2.2em;
+    padding: 0 0.1rem;
+    font-size: 0.83rem;
+    line-height: 1.25;
+  }
+
+  .mobileProductPrice {
+    display: block;
+    padding: 0 0.1rem;
+    color: #492316;
+    font-size: 0.9rem;
+    font-weight: 800;
+  }
+
+  .mobileProductCard > button {
+    position: absolute;
+    right: 0.65rem;
+    bottom: 0.55rem;
+    width: 38px;
+    height: 38px;
+    font-size: 1.55rem;
+  }
+
+  .mobileDeliveryBanner {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: calc(100% - 2.3rem);
+    min-height: 96px;
+    margin: 0 auto 1.1rem;
+    padding: 0.9rem 1rem;
+    overflow: hidden;
+    border-radius: 24px;
+    background:
+      radial-gradient(ellipse at 100% 120%, rgb(255 152 120 / 34%), transparent 42%),
+      linear-gradient(110deg, #451d0d, #24100a);
+    color: #fff9f5;
+    text-decoration: none;
+  }
+
+  .mobileDeliveryBanner img {
+    flex: 0 0 27%;
+    width: 27%;
+    max-height: 70px;
+    object-fit: contain;
+  }
+
+  .mobileDeliveryBanner > span:first-of-type {
+    display: grid;
+    gap: 0.15rem;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(0.9rem, 3.8vw, 1.2rem);
+    font-weight: 700;
+  }
+
+  .mobileDeliveryBanner strong {
+    color: #ffad8b;
+    font-size: 1.2em;
+  }
+
+  .deliveryArrow {
+    margin-left: auto;
+    color: #ffad8b;
+    font-size: 1.4rem;
+  }
+
 }
 
 @media (prefers-reduced-motion: reduce) {
