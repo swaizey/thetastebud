@@ -145,9 +145,10 @@ function NotificationBell({ admin = false, home = false, menu = false, profile =
 
     setOpen(false)
     if (item.resource_type === 'order' || item.resource_type === 'checkout_order') {
+      const sourceQuery = item.resource_type === 'checkout_order' ? '?source=checkout' : ''
       const destination = admin
-        ? `/admin/orders/${item.resource_id}${item.resource_type === 'checkout_order' ? '?source=checkout' : ''}`
-        : `/order/${item.resource_id}`
+        ? `/admin/orders/${item.resource_id}${sourceQuery}`
+        : `/order/${item.resource_id}${sourceQuery}`
       navigate(destination)
       return
     }

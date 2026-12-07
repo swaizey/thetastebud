@@ -689,6 +689,28 @@
 }
 
 @media (max-width: 800px) {
+  .adminMessagePage {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .adminMessagePage .chatPanel,
+  .customerChatShell .chatPanel {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .adminMessagePage .messageThread,
+  .customerChatShell .messageThread {
+    min-height: 0;
+    max-height: none;
+  }
+
   .customerInboxPanel {
     padding: 0;
     overflow: visible;

@@ -325,9 +325,25 @@ function Order() {
 
     syncOrders()
     const intervalId = window.setInterval(syncOrders, 30_000)
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') syncOrders()
+    }
+    const handleServiceWorkerMessage = (event) => {
+      if (event.data?.type === 'order-updated') syncOrders()
+    }
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage)
+    }
     return () => {
       active = false
       window.clearInterval(intervalId)
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage)
+      }
     }
   }, [authLoading, setOrders, userId])
 

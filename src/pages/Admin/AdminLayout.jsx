@@ -99,7 +99,7 @@ function AdminLayout() {
   if (user?.passwordSetupRequired) return <AdminPasswordSetup />
 
   return (
-    <div className={styles.dashboard}>
+    <div className={`${styles.dashboard} ${isMessageThreadPage ? styles.messageThreadDashboard : ''}`}>
       <aside
         className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ''}`}
         id="admin-sidebar"
@@ -161,7 +161,7 @@ function AdminLayout() {
         />
       )}
 
-      <section className={styles.mainContent}>
+      <section className={`${styles.mainContent} ${isMessageThreadPage ? styles.messageThreadMain : ''}`}>
         <header className={styles.topbar}>
           <div className={styles.topbarTitle}>
             <button

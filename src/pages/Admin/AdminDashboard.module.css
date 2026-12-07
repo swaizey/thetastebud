@@ -1048,6 +1048,34 @@
     width: 54px;
     height: 54px;
   }
+}
+
+@media (max-width: 800px) {
+  .messageThreadDashboard {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .messageThreadMain {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 650px) {
+  .messageThreadDashboard {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .messageThreadMain {
+    flex: 1;
+    width: 100%;
+  }
 
   .middleGrid,
   .bottomGrid {

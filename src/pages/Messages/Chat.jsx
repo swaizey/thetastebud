@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProfilePageShell from '../Profile/ProfilePageShell.jsx'
 import styles from './MessagePages.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 import { MAX_IMAGE_SIZE_BYTES } from '../../utils/videoProcessing.js'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
+
+const MESSAGE_PAGE_SIZE = 30
 
 function formatSentAt(date) {
   return new Date(date).toLocaleString('en-NG', {
@@ -19,6 +21,32 @@ function formatFileSize(size) {
   return size >= 1024 * 1024
     ? `${(size / (1024 * 1024)).toFixed(1)} MB`
     : `${Math.max(1, Math.round(size / 1024))} KB`
+}
+
+function mapMessage(message, customerId, customerName) {
+  return {
+    ...message,
+    sender: message.sender_id === customerId ? 'user' : 'admin',
+    text: message.body || '',
+    attachment: message.media_id
+      ? {
+          id: message.media_id,
+          url: message.media_url,
+          kind: 'image',
+          name: 'Shared image',
+        }
+      : null,
+    sentAt: message.created_at,
+    customerName,
+  }
+}
+
+function mergeMessages(existing, incoming) {
+  const messages = new Map()
+  for (const message of [...existing, ...incoming]) messages.set(message.id, message)
+  return [...messages.values()].sort((first, second) => (
+    new Date(first.sentAt).getTime() - new Date(second.sentAt).getTime()
+  ))
 }
 
 function MessageAttachment({ attachment }) {
@@ -63,78 +91,231 @@ function MessageAttachment({ attachment }) {
 function Chat({ isAdmin = false }) {
   const { conversationId } = useParams()
   const fileInputRef = useRef(null)
+  const threadRef = useRef(null)
+  const conversationRef = useRef(null)
+  const activeConversationIdRef = useRef(conversationId)
+  const initialScrollDoneRef = useRef(false)
+  const pendingScrollToBottomRef = useRef(false)
+  const loadingOlderRef = useRef(false)
   const [conversation, setConversation] = useState(null)
   const [draft, setDraft] = useState('')
   const [selectedImage, setSelectedImage] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [loadedConversationId, setLoadedConversationId] = useState(null)
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState('')
+  const isLoadingCurrentConversation = isLoading || loadedConversationId !== conversationId
 
   const loadConversation = useCallback(async () => {
     const records = await apiRequestAll('/conversations')
     const record = records.find((item) => item.id === conversationId)
     if (!record) return null
 
-    const messages = await apiRequestAll(`/conversations/${conversationId}/messages`)
+    const messagePage = await apiRequest(
+      `/conversations/${conversationId}/messages?limit=${MESSAGE_PAGE_SIZE}`,
+    )
     return {
       ...record,
       name: record.customer_name,
       email: record.customer_email,
-      messages: messages.reverse().map((message) => ({
-        ...message,
-        sender: message.sender_id === record.customer_id ? 'user' : 'admin',
-        text: message.body || '',
-        attachment: message.media_id
-          ? {
-              id: message.media_id,
-              url: message.media_url,
-              kind: 'image',
-              name: 'Shared image',
-            }
-          : null,
-        sentAt: message.created_at,
-      })),
+      status: messagePage.meta?.conversationStatus ?? record.status,
+      messages: messagePage.data.map((message) => (
+        mapMessage(message, record.customer_id, record.customer_name)
+      )),
+      hasMore: messagePage.meta?.hasMore ?? false,
     }
   }, [conversationId])
 
+  const refreshConversation = useCallback(async (forceScrollToBottom = false) => {
+    try {
+      const current = conversationRef.current
+      let loadedConversation
+      if (current?.id === conversationId) {
+        const messagePage = await apiRequest(
+          `/conversations/${conversationId}/messages?limit=${MESSAGE_PAGE_SIZE}`,
+        )
+        loadedConversation = {
+          ...current,
+          status: messagePage.meta?.conversationStatus ?? current.status,
+          messages: messagePage.data.map((message) => (
+            mapMessage(message, current.customer_id, current.customer_name)
+          )),
+        }
+      } else {
+        loadedConversation = await loadConversation()
+      }
+      if (activeConversationIdRef.current !== conversationId) return false
+
+      const messages = mergeMessages(
+        current?.id === conversationId ? current.messages : [],
+        loadedConversation?.messages ?? [],
+      )
+      const mergedConversation = loadedConversation
+        ? {
+            ...loadedConversation,
+            messages,
+            hasMore: current?.id === conversationId
+              ? current.hasMore
+              : loadedConversation.hasMore,
+          }
+        : null
+      const hasNewMessages = messages.length > (current?.id === conversationId ? current.messages.length : 0)
+      const thread = threadRef.current
+      const isNearBottom = thread
+        ? thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80
+        : false
+      if (forceScrollToBottom || !initialScrollDoneRef.current || (hasNewMessages && isNearBottom)) {
+        pendingScrollToBottomRef.current = true
+      }
+
+      conversationRef.current = mergedConversation
+      setConversation(mergedConversation)
+      if (mergedConversation) {
+        await apiRequest(`/conversations/${conversationId}/read`, { method: 'PATCH' })
+      }
+      setError('')
+      return true
+    } catch (requestError) {
+      if (activeConversationIdRef.current === conversationId) {
+        setError(requestError.message || 'Unable to load this conversation.')
+      }
+      return false
+    }
+  }, [conversationId, loadConversation])
+
   useEffect(() => {
     let active = true
-    const refresh = async () => {
+    activeConversationIdRef.current = conversationId
+    initialScrollDoneRef.current = false
+    pendingScrollToBottomRef.current = true
+    loadingOlderRef.current = false
+    conversationRef.current = null
+
+    const loadInitialConversation = async () => {
       try {
         const loadedConversation = await loadConversation()
         if (!active) return
+        conversationRef.current = loadedConversation
         setConversation(loadedConversation)
         if (loadedConversation) {
-          await apiRequest(`/conversations/${conversationId}/read`, { method: 'PATCH' })
+          try {
+            await apiRequest(`/conversations/${conversationId}/read`, { method: 'PATCH' })
+          } catch (readError) {
+            if (active) {
+              setError(`Conversation loaded, but messages could not be marked as read: ${readError.message || 'try again.'}`)
+            }
+            return
+          }
         }
         if (active) setError('')
       } catch (requestError) {
-        if (active) setError(requestError.message || 'Unable to load this conversation.')
+        if (active) {
+          conversationRef.current = null
+          setConversation(null)
+          setError(requestError.message || 'Unable to load this conversation.')
+        }
       } finally {
-        if (active) setIsLoading(false)
+        if (active) {
+          setLoadedConversationId(conversationId)
+          setIsLoading(false)
+        }
       }
     }
 
-    refresh()
-    const interval = window.setInterval(refresh, 30000)
+    loadInitialConversation()
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshConversation()
+    }, 30000)
     return () => {
       active = false
       window.clearInterval(interval)
     }
-  }, [conversationId, loadConversation])
+  }, [conversationId, loadConversation, refreshConversation])
 
-  const refreshConversation = async () => {
-    setIsLoading(true)
-    setError('')
+  useLayoutEffect(() => {
+    conversationRef.current = conversation
+    if (isLoadingCurrentConversation || conversation?.id !== conversationId || !threadRef.current) return
+    if (!initialScrollDoneRef.current || pendingScrollToBottomRef.current) {
+      threadRef.current.scrollTop = threadRef.current.scrollHeight
+      initialScrollDoneRef.current = true
+      pendingScrollToBottomRef.current = false
+    }
+  }, [conversation, conversationId, isLoadingCurrentConversation])
+
+  const loadOlderMessages = useCallback(async () => {
+    const current = conversationRef.current
+    if (
+      !current
+      || current.id !== conversationId
+      || !current.hasMore
+      || !current.messages.length
+      || loadingOlderRef.current
+    ) return
+
+    const thread = threadRef.current
+    if (!thread) return
+    loadingOlderRef.current = true
+    setIsLoadingOlder(true)
+    const previousHeight = thread.scrollHeight
+    const previousTop = thread.scrollTop
     try {
-      setConversation(await loadConversation())
-      await apiRequest(`/conversations/${conversationId}/read`, { method: 'PATCH' })
+      const before = current.messages[0].id
+      const response = await apiRequest(
+        `/conversations/${conversationId}/messages?limit=${MESSAGE_PAGE_SIZE}&before=${encodeURIComponent(before)}`,
+      )
+      if (activeConversationIdRef.current !== conversationId) return
+      const olderMessages = response.data.map((message) => (
+        mapMessage(message, current.customer_id, current.customer_name)
+      ))
+      const latest = conversationRef.current
+      if (!latest || latest.id !== conversationId) return
+      const updatedConversation = {
+        ...latest,
+        messages: mergeMessages(olderMessages, latest.messages),
+        hasMore: response.meta?.hasMore ?? false,
+      }
+      conversationRef.current = updatedConversation
+      setConversation(updatedConversation)
+      setError('')
+      window.requestAnimationFrame(() => {
+        if (activeConversationIdRef.current !== conversationId || !threadRef.current) return
+        threadRef.current.scrollTop = previousTop + threadRef.current.scrollHeight - previousHeight
+      })
     } catch (requestError) {
-      setError(requestError.message || 'Unable to load this conversation.')
+      if (activeConversationIdRef.current === conversationId) {
+        setError(requestError.message || 'Unable to load older messages.')
+      }
     } finally {
-      setIsLoading(false)
+      loadingOlderRef.current = false
+      if (activeConversationIdRef.current === conversationId) setIsLoadingOlder(false)
+    }
+  }, [conversationId])
+
+  const handleThreadScroll = () => {
+    if (
+      initialScrollDoneRef.current
+      && threadRef.current?.scrollTop <= 24
+      && conversation?.hasMore
+    ) {
+      loadOlderMessages()
     }
   }
+
+  useEffect(() => {
+    const handleServiceWorkerMessage = (event) => {
+      if (
+        event.data?.type === 'conversation-updated'
+        && event.data.conversationId === conversationId
+      ) {
+        refreshConversation()
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message', handleServiceWorkerMessage)
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', handleServiceWorkerMessage)
+    }
+  }, [conversationId, refreshConversation])
 
   const handleImageSelect = (event) => {
     const file = event.target.files?.[0]
@@ -179,11 +360,11 @@ function Chat({ isAdmin = false }) {
       })
       setDraft('')
       setSelectedImage(null)
-      try {
-        setConversation(await loadConversation())
-        await apiRequest(`/conversations/${conversationId}/read`, { method: 'PATCH' })
-      } catch (refreshError) {
-        setError(`Message sent, but the conversation could not refresh: ${refreshError.message || 'try again.'}`)
+      const refreshed = await refreshConversation(true)
+      if (!refreshed) {
+        setError((currentError) => (
+          `Message sent, but the conversation could not refresh: ${currentError || 'please refresh and try again.'}`
+        ))
       }
     } catch (requestError) {
       setError(requestError.message || 'Your message could not be sent.')
@@ -193,7 +374,7 @@ function Chat({ isAdmin = false }) {
   }
 
   const inboxPath = isAdmin ? '/admin/messages' : '/messages'
-  const chatContent = isLoading ? (
+  const chatContent = isLoadingCurrentConversation ? (
     <section className={styles.inboxPanel} role="status">Loading conversation…</section>
   ) : !conversation ? (
     <section className={styles.inboxPanel}>
@@ -212,14 +393,24 @@ function Chat({ isAdmin = false }) {
           {(isAdmin ? conversation.name : 'TB').slice(0, 1).toUpperCase()}
         </span>
         <div>
-          <h2>{isAdmin ? conversation.name : 'The Taste Bud Support'}</h2>
+          <h2>{isAdmin ? conversation.name : 'TheTasteBud Support'}</h2>
           <p>{isAdmin ? conversation.email : 'Support team'}</p>
         </div>
         <strong className={styles.chatSubject}>{conversation.subject}</strong>
       </header>
 
       {error && <p className={styles.formError} role="alert">{error}</p>}
-      <div className={styles.messageThread} aria-live="polite">
+      <div
+        className={styles.messageThread}
+        ref={threadRef}
+        onScroll={handleThreadScroll}
+        aria-live="polite"
+      >
+        {conversation.hasMore && (
+          <p className={styles.threadNotice} role="status">
+            {isLoadingOlder ? 'Loading older messages…' : 'Scroll up to load older messages'}
+          </p>
+        )}
         <p className={styles.threadNotice}>Messages are shown in this conversation.</p>
         {conversation.messages.map((message) => {
           const ownMessage = message.sender === (isAdmin ? 'admin' : 'user')
@@ -230,7 +421,7 @@ function Chat({ isAdmin = false }) {
             >
               <div className={styles.messageBubble}>
                 <p className={styles.messageSender}>
-                  {message.sender === 'admin' ? 'The Taste Bud Support' : conversation.name}
+                  {message.sender === 'admin' ? 'TheTasteBud Support' : conversation.name}
                 </p>
                 {message.text && <p className={styles.messageText}>{message.text}</p>}
                 {message.attachment && <MessageAttachment attachment={message.attachment} />}
@@ -271,7 +462,7 @@ function Chat({ isAdmin = false }) {
               Attach image
             </button>
             <span>Images only, up to 5 MB</span>
-            <button type="button" onClick={refreshConversation} disabled={isSending}>Refresh</button>
+            <button type="button" onClick={() => refreshConversation()} disabled={isSending}>Refresh</button>
             <button type="submit" disabled={isSending || (!draft.trim() && !selectedImage)}>
               {isSending ? 'Sending…' : 'Send'}
             </button>
@@ -292,6 +483,8 @@ function Chat({ isAdmin = false }) {
       title="Conversation"
       description="Continue your conversation with our support team."
       mobileApp
+      chatMode
+      className={styles.customerChatShell}
     >
       {chatContent}
     </ProfilePageShell>

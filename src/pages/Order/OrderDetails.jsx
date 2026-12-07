@@ -151,10 +151,26 @@ function OrderDetails() {
 
     refreshOrder()
     const intervalId = window.setInterval(refreshOrder, 30_000)
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refreshOrder()
+    }
+    const handleServiceWorkerMessage = (event) => {
+      if (event.data?.type === 'order-updated') refreshOrder()
+    }
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage)
+    }
 
     return () => {
       active = false
       window.clearInterval(intervalId)
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage)
+      }
     }
   }, [authLoading, isCheckoutOrder, orderId, setOrders, userId])
 

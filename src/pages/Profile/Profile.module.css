@@ -1209,6 +1209,34 @@
   }
 }
 
+@media (max-width: 800px) {
+  .chatPage {
+    display: flex;
+    height: calc(100dvh - var(--site-nav-height, 0px) - 72px - env(safe-area-inset-bottom));
+    min-height: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+
+  .chatPage > .dashboard {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .chatMainColumn {
+    display: flex !important;
+    flex: 1;
+    min-height: 0;
+    gap: 0 !important;
+    padding: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .accountNavLink,
   .editButton,
