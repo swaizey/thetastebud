@@ -37,7 +37,7 @@ function UserAddresses() {
   const userId = user?.id
   const { profile } = useAccountProfile()
   const [addressState, setAddressState] = useState(null)
-  const addresses = addressState?.userId === userId
+  const addresses = addressState && addressState.userId === userId
     ? addressState.addresses
     : userId
       ? readAddresses(userId)

@@ -265,7 +265,7 @@ function Order() {
   const [ordersSyncError, setOrdersSyncError] = useState('')
 
   const savedDeliveryAddresses = userId ? readAddresses(userId) : []
-  const deliveryHistoryAddresses = deliveryHistoryState?.userId === userId
+  const deliveryHistoryAddresses = deliveryHistoryState && deliveryHistoryState.userId === userId
     ? deliveryHistoryState.addresses
     : []
   const deliveryAddresses = deduplicateAddresses([
