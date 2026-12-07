@@ -1160,6 +1160,15 @@
 
 }
 
+@media (max-width: 800px) {
+  .page {
+    background-image: url('../../assets/peach-botanical-flourish-soft.png');
+    background-position: right top;
+    background-repeat: no-repeat;
+    background-size: clamp(170px, 42vw, 300px) auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .primaryAction,
   .secondaryAction {

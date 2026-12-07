@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import MealImage from '../../components/MealImage.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import styles from './Menu.module.css'
 import { readCart, saveCart } from '../../utils/orderStorage'
@@ -176,12 +177,18 @@ function Menu() {
                 return (
                   <article className={styles.productCard} key={product.id}>
                     <div className={styles.productImageWrap}>
-                      <img
-                        className={styles.productImage}
-                        src={product.image}
-                        alt={product.name}
-                        loading="lazy"
-                      />
+                      <Link
+                        className={styles.productImageLink}
+                        to={`/menu/${product.id}`}
+                        aria-label={`View details for ${product.name}`}
+                      >
+                        <MealImage
+                          className={styles.productImage}
+                          src={product.image}
+                          alt={product.name}
+                          loading="lazy"
+                        />
+                      </Link>
                       <button
                         className={`${styles.favoriteButton} ${isFavorite ? styles.favoriteActive : ''}`}
                         type="button"
@@ -195,22 +202,23 @@ function Menu() {
                       </button>
                     </div>
                     <div className={styles.productDetails}>
-                      <h3>{product.name}</h3>
+                      <h3>
+                        <Link className={styles.productNameLink} to={`/menu/${product.id}`}>
+                          {product.name}
+                        </Link>
+                      </h3>
+                      <strong className={styles.productPrice}>
+                        ₦{product.price.toLocaleString('en-NG')}
+                      </strong>
                       <p>{product.description}</p>
                       <div className={styles.productFooter}>
-                        <strong>₦{product.price.toLocaleString('en-NG')}</strong>
                         <button
                           className={styles.addButton}
                           type="button"
-                          aria-label={`Add ${product.name} to cart`}
+                          aria-label={`Add ${product.name} to cart${quantityInCart > 0 ? `; ${quantityInCart} already added` : ''}`}
                           onClick={() => addToCart(product.id)}
                         >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 8H6" />
-                            <circle cx="10" cy="21" r="1" />
-                            <circle cx="18" cy="21" r="1" />
-                          </svg>
-                          {quantityInCart > 0 ? `Added (${quantityInCart})` : 'Add to Cart'}
+                          <span className={styles.addButtonPlus} aria-hidden="true">+</span>
                         </button>
                       </div>
                     </div>

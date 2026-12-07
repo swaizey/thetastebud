@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
+import MealImage from '../../components/MealImage.jsx'
 import styles from './AdminOrderDetails.module.css'
 import { apiRequest } from '../../utils/api'
 
@@ -268,7 +269,7 @@ function AdminOrderDetails() {
           <div className={styles.itemsList}>
             {items.map((item) => (
               <article className={styles.orderItem} key={item.id}>
-                {item.image_url ? <img src={item.image_url} alt="" /> : <span className={styles.itemImageFallback} aria-hidden="true" />}
+                <MealImage className={styles.itemImageFallback} src={item.image_url} alt="" />
                 <span className={styles.itemName}><strong>{item.item_name}</strong><small>{item.quantity} ordered</small></span>
                 <strong className={styles.unitAmount}>{formatAmount(item.unit_price_minor, currency)}</strong>
                 <span className={styles.quantity}>× {item.quantity}</span>

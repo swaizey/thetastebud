@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import MealImage from '../../components/MealImage.jsx'
 import { menuProducts } from '../../data/menuProducts.js'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import ProfilePageShell from './ProfilePageShell.jsx'
@@ -24,7 +25,7 @@ function UserFavorites() {
           <div className={styles.favoriteGrid}>
             {favoriteProducts.map((product) => (
               <article className={styles.favoriteCard} key={product.id}>
-                <img src={product.image} alt={product.name} />
+                <MealImage src={product.image} alt={product.name} />
                 <div className={styles.favoriteDetails}>
                   <span>{product.category}</span>
                   <h3>{product.name}</h3>

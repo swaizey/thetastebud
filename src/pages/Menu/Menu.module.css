@@ -1,8 +1,26 @@
 .page {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   padding-bottom: 1.5rem;
-  background: #fff3e8;
+  background-color: #fff3e8;
   color: #28170f;
+}
+
+.page::before {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  width: min(34vw, 420px);
+  aspect-ratio: 4 / 3;
+  background-image: url('../../assets/peach-botanical-flourish.png');
+  background-position: right top;
+  background-repeat: no-repeat;
+  background-size: contain;
+  content: '';
+  opacity: 0.22;
+  pointer-events: none;
 }
 
 .mobileTitle,
@@ -12,6 +30,7 @@
 
 .hero {
   position: relative;
+  z-index: 1;
   isolation: isolate;
   display: flex;
   align-items: center;
@@ -45,9 +64,27 @@
 }
 
 .heroContent {
+  position: relative;
+  z-index: 1;
   width: min(calc(100% - 5rem), 1360px);
   margin: 0 auto;
   padding: 7rem 0 2.5rem;
+}
+
+.hero::after {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  width: min(34vw, 420px);
+  aspect-ratio: 4 / 3;
+  background-image: url('../../assets/peach-botanical-flourish.png');
+  background-position: right top;
+  background-repeat: no-repeat;
+  background-size: contain;
+  content: '';
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 .heroEyebrow,
@@ -108,6 +145,8 @@
 }
 
 .content {
+  position: relative;
+  z-index: 1;
   width: min(calc(100% - 5rem), 1360px);
   margin: 0 auto;
 }
@@ -119,9 +158,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
-  min-height: 64px;
+  min-height: 56px;
   margin: -1rem 0 1.5rem;
-  padding: 0.5rem;
+  padding: 0.4rem;
   overflow-x: auto;
   border: 1px solid rgb(128 71 43 / 9%);
   border-radius: 999px;
@@ -135,16 +174,16 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  min-height: 42px;
-  padding: 0.55rem 1rem;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.45rem 0.8rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: #321b12;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   transition: background-color 160ms ease, color 160ms ease;
 }
@@ -163,9 +202,9 @@
 }
 
 .categoryIcon {
-  width: 21px;
-  height: 21px;
-  flex: 0 0 21px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -265,10 +304,10 @@
 
 .productCard {
   overflow: hidden;
-  border: 1px solid rgb(139 78 47 / 10%);
-  border-radius: 15px;
-  background: #fff7f0;
-  box-shadow: 0 4px 12px rgb(82 38 18 / 10%);
+  border: 1px solid #f0ddd2;
+  border-radius: 20px;
+  background: #fffaf7;
+  box-shadow: 0 6px 18px rgb(82 38 18 / 9%);
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
@@ -290,6 +329,22 @@
   height: 100%;
   object-fit: cover;
   transition: transform 240ms ease;
+}
+
+.productImageLink {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.productNameLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.productNameLink:hover,
+.productNameLink:focus-visible {
+  color: #a9472a;
 }
 
 .productCard:hover .productImage {
@@ -336,7 +391,9 @@
 }
 
 .productDetails {
-  padding: 0.65rem 0.75rem 0.75rem;
+  position: relative;
+  min-height: 156px;
+  padding: 0.8rem 0.9rem 3.55rem;
 }
 
 .productDetails h3 {
@@ -346,61 +403,64 @@
   line-height: 1.2;
 }
 
+.productPrice {
+  display: block;
+  margin-top: 0.28rem;
+  color: #a9472a;
+  font-size: 0.96rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .productDetails > p {
-  min-height: 1.25rem;
-  margin-top: 0.2rem;
+  display: -webkit-box;
+  min-height: 2.45em;
+  margin-top: 0.25rem;
+  overflow: hidden;
   color: #5d473b;
   font-size: 0.75rem;
   line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .productFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.55rem;
-}
-
-.productFooter > strong {
-  color: #24150f;
-  font-size: 0.94rem;
-  white-space: nowrap;
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.7rem;
 }
 
 .addButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 34px;
-  padding: 0.45rem 0.7rem;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  place-items: center;
   border: 0;
-  border-radius: 999px;
-  background: #ff9b76;
-  color: #28170f;
+  border-radius: 50%;
+  background: #f45b39;
+  box-shadow: 0 4px 10px rgb(190 71 42 / 24%);
+  color: #fff;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.73rem;
-  font-weight: 800;
-  white-space: nowrap;
   transition: background-color 160ms ease;
 }
 
 .addButton:hover,
 .addButton:focus-visible {
-  background: #ffb092;
+  background: #e34b2b;
 }
 
-.addButton svg {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
+.addButtonPlus {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  font-family: Arial, sans-serif;
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1;
 }
 
 .emptyState {
@@ -652,8 +712,12 @@
   .page {
     min-height: 100svh;
     padding-bottom: 7rem;
-    background: #fff4ef;
+    background-color: #fff4ef;
     color: #321b12;
+  }
+
+  .page::before {
+    width: clamp(170px, 42vw, 300px);
   }
 
   .hero {
@@ -662,6 +726,7 @@
 
   .mobileTitle {
     position: relative;
+    z-index: 1;
     display: block;
     padding: 1.15rem 1.2rem 0.65rem;
   }
@@ -775,10 +840,10 @@
 
   .categoryBar {
     justify-content: flex-start;
-    gap: 0.55rem;
-    min-height: 104px;
-    margin: 0 0 0.85rem;
-    padding: 0.15rem 0 0.65rem;
+    gap: 0.45rem;
+    min-height: 76px;
+    margin: 0 0 0.65rem;
+    padding: 0.1rem 0 0.45rem;
     overflow-x: auto;
     border: 0;
     border-radius: 0;
@@ -798,32 +863,38 @@
   .categoryButton,
   .categoryButton:not(:last-child) {
     display: flex;
-    flex: 0 0 clamp(76px, 12vw, 104px);
+    flex: 0 0 clamp(68px, 11vw, 86px);
     flex-direction: column;
-    gap: 0.3rem;
-    min-height: 90px;
-    padding: 0.65rem 0.4rem;
+    gap: 0.2rem;
+    min-height: 66px;
+    padding: 0.4rem 0.25rem;
     border: 1px solid rgb(128 71 43 / 6%);
-    border-radius: 24px;
+    border-radius: 18px;
     background: #fff8f4;
     box-shadow: 0 5px 16px rgb(124 60 39 / 6%);
     color: #542f22;
-    font-size: 0.76rem;
-    white-space: nowrap;
+    font-size: 0.68rem;
+  }
+
+  .categoryButton span {
+    max-width: 100%;
+    line-height: 1.1;
+    text-align: center;
+    white-space: normal;
   }
 
   .categoryButton.categoryActive {
     border-color: transparent;
-    border-radius: 24px;
+    border-radius: 18px;
     background: linear-gradient(145deg, #ff7145, #ff5b30);
     box-shadow: 0 6px 16px rgb(232 92 52 / 22%);
     color: #fff;
   }
 
   .categoryIcon {
-    width: 26px;
-    height: 26px;
-    flex-basis: 26px;
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
   }
 
   .sectionHeading {
@@ -847,9 +918,9 @@
   .productCard {
     overflow: hidden;
     border: 1px solid #ffe3d8;
-    border-radius: 22px;
+    border-radius: 20px;
     background: #fffaf7;
-    box-shadow: 0 5px 16px rgb(124 60 39 / 8%);
+    box-shadow: 0 7px 18px rgb(124 60 39 / 10%);
   }
 
   .productImageWrap {
@@ -873,12 +944,12 @@
 
   .productDetails {
     position: relative;
-    min-height: 92px;
-    padding: 0.65rem 0.75rem 0.8rem;
+    min-height: 112px;
+    padding: 0.6rem 0.65rem 3.1rem;
   }
 
   .productDetails h3 {
-    min-height: 2.35em;
+    min-height: 2.2em;
     padding-right: 0.15rem;
     color: #29170f;
     font-size: clamp(0.83rem, 2.4vw, 1rem);
@@ -889,48 +960,25 @@
     display: none;
   }
 
-  .productFooter {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    margin-top: 0.35rem;
-  }
-
-  .productFooter > strong {
-    color: #29170f;
+  .productPrice {
+    margin-top: 0.18rem;
+    color: #a9472a;
     font-size: clamp(0.9rem, 2.5vw, 1.05rem);
   }
 
+  .productFooter {
+    right: 0.55rem;
+    bottom: 0.55rem;
+  }
+
   .addButton {
-    display: grid;
-    flex: 0 0 42px;
-    width: 42px;
-    min-height: 42px;
-    padding: 0;
-    place-items: center;
-    overflow: hidden;
-    border-radius: 50%;
-    background: #f45b39;
-    color: #fff;
-    font-size: 0;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
   }
 
-  .addButton::after {
-    content: '+';
-    font-family: Arial, sans-serif;
-    font-size: 1.8rem;
-    font-weight: 400;
-    line-height: 1;
-  }
-
-  .addButton svg {
-    display: none;
-  }
-
-  .addButton:hover,
-  .addButton:focus-visible {
-    background: #e34b2b;
+  .addButtonPlus {
+    font-size: 1.65rem;
   }
 
   .emptyState {

@@ -229,6 +229,22 @@
     object-fit: cover;
   }
 
+  .visitorIcon {
+    display: grid;
+    width: 46px;
+    height: 46px;
+    place-items: center;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #ffe5da;
+    color: #713e2d;
+  }
+
+  .homeProfile .visitorIcon svg {
+    width: 24px;
+    height: 24px;
+  }
+
   .homeProfile svg {
     width: 18px;
     height: 18px;

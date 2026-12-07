@@ -8,6 +8,15 @@
   color: #28170f;
 }
 
+@media (max-width: 800px) {
+  .page {
+    background:
+      url('../../assets/peach-botanical-flourish-soft.png') right top / clamp(170px, 42vw, 300px) auto no-repeat,
+      radial-gradient(ellipse at 92% 10%, rgb(255 205 180 / 45%), transparent 34rem),
+      linear-gradient(145deg, #fff8f4, #fff0e8);
+  }
+}
+
 .content {
   display: grid;
   gap: 0.9rem;

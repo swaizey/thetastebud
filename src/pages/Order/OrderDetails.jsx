@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import MealImage from '../../components/MealImage.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useOrder } from '../../context/useOrder'
 import { readCart, saveCart } from '../../utils/orderStorage'
@@ -208,7 +209,7 @@ function OrderDetails() {
         </header>
 
         <section className={styles.orderHero} aria-labelledby="order-name">
-          <img src={firstItem.image} alt={firstItem.name} />
+          <MealImage src={firstItem.image} alt={firstItem.name} />
           <div className={styles.orderIntro}>
             <h2 id="order-name">
               {firstItem.name}{order.items.length > 1 ? ` + ${order.items.length - 1} more` : ''}
@@ -270,7 +271,7 @@ function OrderDetails() {
           <ul className={styles.items}>
             {order.items.map((item) => (
               <li className={styles.item} key={item.id}>
-                <img src={item.image} alt="" />
+                <MealImage src={item.image} alt="" />
                 <div className={styles.itemInfo}>
                   <h3>{item.name}</h3>
                   <p>{money(item.price)} each</p>

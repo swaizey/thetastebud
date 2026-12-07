@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { nanoid } from 'nanoid'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import MealImage from '../../components/MealImage.jsx'
 import { useOrder } from '../../context/useOrder'
 import { useAuth } from '../../context/AuthContext.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
@@ -64,7 +65,7 @@ function mapAccountOrder(record, existing) {
     : (itemNames.length ? itemNames : ['Order details']).map((name, index) => ({
       id: `${record.id}-${index}`,
       name,
-      image: orderHero,
+      image: logo,
       price: 0,
       quantity: 1,
     }))
@@ -203,7 +204,7 @@ function DeliveredEmptyState() {
 }
 
 function OrderCard({ order }) {
-  const firstItem = order.items[0] || { name: 'Order details', image: orderHero }
+  const firstItem = order.items[0] || { name: 'Order details', image: logo }
   const actualStatus = order.statusValue || order.status
   const statusLabel = statusLabels[actualStatus] || actualStatus
   const statusClass = {
@@ -219,7 +220,7 @@ function OrderCard({ order }) {
 
   return (
     <article className={`${styles.orderCard} ${actualStatus === 'delivered' ? styles.deliveredOrderCard : ''}`}>
-      <img className={styles.orderImage} src={firstItem.image} alt={firstItem.name} />
+      <MealImage className={styles.orderImage} src={firstItem.image} alt={firstItem.name} />
       <div className={styles.orderDetails}>
         <h2>{firstItem.name}{order.items.length > 1 ? ` + ${order.items.length - 1} more` : ''}</h2>
         <p>Order #{order.id}</p>
@@ -732,7 +733,7 @@ function Order() {
               <div className={styles.cartItems}>
                 {cart.map((item) => (
                   <article className={styles.cartItem} key={item.id}>
-                    <img src={item.image} alt={item.name} />
+                    <MealImage src={item.image} alt={item.name} />
                     <div className={styles.cartItemInfo}>
                       <h2>{item.name}</h2>
                       <p className={styles.itemPrice}>{money(item.price)}</p>
@@ -880,7 +881,7 @@ function Order() {
                 <div className={styles.checkoutAddressForm}>
                   {deliveryAddresses.length > 0 ? (
                     <label className={styles.checkoutAddressField}>
-                      <span>Previously saved delivery addresses</span>
+                      <span>Previous delivery addresses</span>
                       <select
                         autoComplete="off"
                         value={selectedAddressId}
@@ -889,14 +890,14 @@ function Order() {
                         <option value="">Enter a new delivery address</option>
                         {deliveryAddresses.map((address) => (
                           <option key={address.id} value={address.id}>
-                            {address.label}: {address.address}, {address.city}, {address.state}
+                            {address.label}: {address.address}, {address.city}, {address.state}, {address.country}
                           </option>
                         ))}
                       </select>
                     </label>
                   ) : (
                     <p className={styles.checkoutAddressHint}>
-                      Your saved delivery addresses will appear here next time.
+                      Previous delivery addresses will appear here after your first order.
                     </p>
                   )}
                   <div className={styles.checkoutAddressFields}>
@@ -1013,7 +1014,7 @@ function Order() {
                 <div className={styles.checkoutItems}>
                   {cart.map((item) => (
                     <article className={styles.checkoutItem} key={item.id}>
-                      <img src={item.image} alt={item.name} />
+                      <MealImage src={item.image} alt={item.name} />
                       <div className={styles.checkoutItemInfo}>
                         <strong>{item.name}</strong>
                         <span>{money(item.price)}</span>
@@ -1123,7 +1124,7 @@ function Order() {
                 </button>
               )}
               <article className={styles.paymentOrder}>
-                <img src={selectedOrder.items[0].image} alt={selectedOrder.items[0].name} />
+                <MealImage src={selectedOrder.items[0].image} alt={selectedOrder.items[0].name} />
                 <div className={styles.paymentOrderInfo}>
                   <h2>{selectedOrder.items[0].name}{selectedOrder.items.length > 1 ? ` + ${selectedOrder.items.length - 1} more` : ''}</h2>
                   <p>Order #{selectedOrder.id}</p>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import MealImage from '../../components/MealImage.jsx'
 import styles from './AdminSales.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 
@@ -239,7 +240,7 @@ function AdminSales() {
           <ol className={styles.topList}>
             {topItems.map((item) => (
               <li key={`${item.menu_item_id || 'archived'}-${item.name}`}>
-                {item.image_url ? <img src={item.image_url} alt="" /> : <span aria-hidden="true" />}
+                <MealImage src={item.image_url} alt="" />
                 <div><strong>{item.name}</strong><span>{Number(item.order_count || 0).toLocaleString('en-NG')} items sold</span></div>
                 <strong className={styles.revenue}>{formatCurrency(item.revenue_minor, currency)}</strong>
               </li>

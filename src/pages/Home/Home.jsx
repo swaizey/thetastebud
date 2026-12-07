@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import styles from './Home.module.css'
+import MealImage from '../../components/MealImage.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import agoyinSpecial from '../../assets/agoyinspecial.png'
 import catererImage from '../../assets/caterer.png'
@@ -95,7 +96,7 @@ function Home() {
       </div>
 
       <section className={styles.mobileFeatured} aria-label="Featured dish">
-        <img className={styles.mobileFeaturedImage} src={featuredProduct.image} alt="" fetchPriority="high" />
+        <MealImage className={styles.mobileFeaturedImage} src={featuredProduct.image} alt="" fetchPriority="high" />
         <span className={styles.popularBadge}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5c.5 4-3 4.5-2 7.5-1.6-.7-2.2-2-2-3.5C6 9 5 12 5 14.5a7 7 0 0 0 14 0c0-4-2.5-8.8-5.5-12Z" /></svg>
           Popular
@@ -131,7 +132,7 @@ function Home() {
           {mobileMenuProducts.map((product) => (
             <article className={styles.mobileProductCard} key={product.id}>
               <Link to="/menu" state={{ search: product.name }} aria-label={`View ${product.name}`}>
-                <img src={product.image} alt="" loading="lazy" />
+                <MealImage src={product.image} alt="" loading="lazy" />
                 <strong>{product.name}</strong>
               </Link>
               <span className={styles.mobileProductPrice}>₦{product.price.toLocaleString('en-NG')}</span>

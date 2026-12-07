@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import { FiUser } from 'react-icons/fi'
 import logo from '../assets/logo.png'
 import menuFood from '../assets/partyjollof.png'
 import customerAvatar from '../assets/customer2.png'
@@ -40,12 +41,13 @@ function Nav() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const isHomePage = pathname === '/home'
-  const isMenuPage = pathname === '/' || pathname === '/menu'
+  const isMenuPage = pathname === '/' || pathname === '/menu' || pathname.startsWith('/menu/')
   const isProfilePage = pathname === '/profile'
   const isOrderPage = pathname === '/order'
   const isMessagesPage = pathname === '/messages' || pathname.startsWith('/messages/')
   const avatarSrc = user?.avatarUrl
-    || (user?.avatarMediaId ? `/api/v1/media/${encodeURIComponent(user.avatarMediaId)}` : customerAvatar)
+    || (user?.avatarMediaId && `/api/v1/media/${encodeURIComponent(user.avatarMediaId)}`)
+    || (user ? customerAvatar : null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [navHidden, setNavHidden] = useState(false)
   const [navScrolled, setNavScrolled] = useState(window.scrollY > 16)
@@ -225,7 +227,9 @@ function Nav() {
           to={user ? '/profile' : '/login'}
           aria-label={user ? 'Open your profile' : 'Sign in'}
         >
-          <img src={avatarSrc} alt="" />
+          {avatarSrc
+            ? <img src={avatarSrc} alt="" />
+            : <span className={styles.visitorIcon} aria-hidden="true"><FiUser /></span>}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
         </NavLink>
       )}

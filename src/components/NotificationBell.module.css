@@ -347,6 +347,12 @@
     right: 7.3rem;
   }
 
+  .home .trigger {
+    border-color: #46342e;
+    background: #fffaf7;
+    color: #000;
+  }
+
   .profile .trigger {
     border-color: #f0cbbd;
     background: #fffaf7;

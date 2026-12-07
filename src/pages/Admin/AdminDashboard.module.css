@@ -681,10 +681,6 @@
   object-fit: cover;
 }
 
-.dishImage[aria-hidden='true'] {
-  background: #ffe8e0;
-}
-
 .dishName {
   max-width: 140px;
   overflow: hidden;

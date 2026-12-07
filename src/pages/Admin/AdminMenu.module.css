@@ -276,14 +276,6 @@
   object-fit: cover;
 }
 
-.itemImagePlaceholder {
-  display: block;
-  width: 78px;
-  height: 46px;
-  border-radius: 9px;
-  background: #ffe8e0;
-}
-
 .itemName {
   max-width: 142px;
   color: #352328;
@@ -590,14 +582,6 @@
 .imageChoices .itemImage {
   width: 62px;
   height: 48px;
-}
-
-.imagePlaceholder {
-  display: block;
-  width: 62px;
-  height: 48px;
-  border-radius: 8px;
-  background: #ffe8e0;
 }
 
 .uploadImageButton {

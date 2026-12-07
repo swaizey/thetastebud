@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import MealImage from '../../components/MealImage.jsx'
 import styles from './AdminDashboard.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 
@@ -287,9 +288,7 @@ function AdminDashboard() {
                 <tbody>
                   {topMenuItems.map((item) => (
                     <tr key={item.id}>
-                      <td>{item.image_url
-                        ? <img className={styles.dishImage} src={item.image_url} alt="" />
-                        : <span className={styles.dishImage} aria-hidden="true" />}</td>
+                      <td><MealImage className={styles.dishImage} src={item.image_url} alt="" /></td>
                       <td className={styles.dishName}>{item.name}</td>
                       <td><strong>{formatCurrency(item.price_minor, dashboard?.currency)}</strong></td>
                       <td>{Number(item.order_count || 0).toLocaleString('en-NG')}</td>

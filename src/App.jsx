@@ -21,6 +21,7 @@ const Contact = lazy(() => import('./pages/Contact/Contact.jsx'))
 const Delivery = lazy(() => import('./pages/Delivery/Delivery.jsx'))
 const Gallery = lazy(() => import('./pages/Gallery/Gallery.jsx'))
 const Menu = lazy(() => import('./pages/Menu/Menu.jsx'))
+const MealDetails = lazy(() => import('./pages/Menu/MealDetails.jsx'))
 const Order = lazy(() => import('./pages/Order/Order.jsx'))
 const OrderDetails = lazy(() => import('./pages/Order/OrderDetails.jsx'))
 const UserProfile = lazy(() => import('./pages/Profile/Profile.jsx'))
@@ -94,6 +95,7 @@ function App() {
   const isMobileAppPage = pathname === '/home'
     || pathname === '/'
     || pathname === '/menu'
+    || pathname.startsWith('/menu/')
     || pathname === '/profile'
     || pathname === '/order'
     || isMessagesPage
@@ -119,6 +121,7 @@ function App() {
           </Route>
           <Route path="/" element={<Menu />} />
           <Route path="/menu" element={<Menu />} />
+          <Route path="/menu/:mealId" element={<MealDetails />} />
           <Route path="/about" element={<About />} />
           <Route path="/catering" element={<Catering />} />
           <Route path="/contact" element={<Contact />} />

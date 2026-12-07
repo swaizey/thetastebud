@@ -870,6 +870,7 @@
     min-height: 100svh;
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
     background:
+      url('../../assets/peach-botanical-flourish-soft.png') right top / clamp(170px, 42vw, 300px) auto no-repeat,
       radial-gradient(ellipse at 100% 4%, rgb(255 184 153 / 18%), transparent 30%),
       radial-gradient(ellipse at 0% 100%, rgb(255 184 153 / 16%), transparent 28%),
       #fff5f1;
@@ -902,6 +903,7 @@
   .customerProfilePage {
     padding-bottom: calc(7rem + env(safe-area-inset-bottom));
     background:
+      url('../../assets/peach-botanical-flourish-soft.png') right top / clamp(170px, 42vw, 300px) auto no-repeat,
       radial-gradient(ellipse at 100% 4%, rgb(255 184 153 / 18%), transparent 30%),
       radial-gradient(ellipse at 0% 100%, rgb(255 184 153 / 16%), transparent 28%),
       #fff5f1;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import MealImage from '../../components/MealImage.jsx'
 import styles from './AdminMenu.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 
@@ -122,9 +123,7 @@ function MenuItemModal({
             <div className={styles.photoField}>
               <span>Photo</span>
               <div className={styles.imageChoices}>
-                {selectedImage
-                  ? <img className={styles.itemImage} src={selectedImage} alt="" />
-                  : <span className={styles.imagePlaceholder} aria-hidden="true" />}
+                <MealImage className={styles.itemImage} src={selectedImage} alt="" />
                 <button
                   className={styles.uploadImageButton}
                   type="button"
@@ -618,9 +617,7 @@ function AdminMenu() {
               {visibleItems.map((item) => (
                 <tr className={selectedIds.has(item.id) ? styles.selectedRow : ''} key={item.id}>
                   <td><input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => toggleItem(item.id)} /></td>
-                  <td>{item.imageUrl
-                    ? <img className={styles.itemImage} src={item.imageUrl} alt="" />
-                    : <span className={styles.itemImagePlaceholder} aria-hidden="true" />}</td>
+                  <td><MealImage className={styles.itemImage} src={item.imageUrl} alt="" /></td>
                   <td className={styles.itemName}>{item.name}</td>
                   <td className={styles.price}>{new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(item.price)}</td>
                   <td className={styles.description}>{item.description}</td>
