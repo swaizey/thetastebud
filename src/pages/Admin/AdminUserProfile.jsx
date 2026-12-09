@@ -3,6 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import styles from './AdminUserProfile.module.css'
 import { apiRequest } from '../../utils/api'
 import { formatDateTime } from '../../utils/dateTime.js'
+import { useAuth } from '../../context/AuthContext.jsx'
+import PasswordStrength from '../../components/PasswordStrength.jsx'
+import { isPasswordStrongEnough } from '../../utils/passwordPolicy.js'
 
 function ProfileIcon({ name }) {
   const paths = {
@@ -52,11 +55,18 @@ function orderStatusLabel(status) {
 function AdminUserProfile() {
   const { userId } = useParams()
   const navigate = useNavigate()
+  const { user: adminUser, refreshUser } = useAuth()
   const [user, setUser] = useState(null)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetPassword, setResetPassword] = useState('')
+  const [resetConfirmation, setResetConfirmation] = useState('')
+  const [resetError, setResetError] = useState('')
+  const [resetSuccess, setResetSuccess] = useState('')
+  const [resetBusy, setResetBusy] = useState(false)
 
   const fetchProfile = useCallback(async () => {
     const [profileResponse, orderResponse] = await Promise.all([
@@ -70,6 +80,7 @@ function AdminUserProfile() {
         name: record.full_name,
         phone: record.phone || '—',
         avatar: record.avatar_url,
+        authProvider: record.auth_provider,
         isActive: Number(record.is_active) === 1,
         status: Number(record.is_active) === 1 ? 'Active' : 'Inactive',
         joinDate: formatDateTime(record.created_at, { includeTime: false }),
@@ -129,6 +140,47 @@ function AdminUserProfile() {
     }
   }
 
+  const openPasswordReset = () => {
+    setResetPassword('')
+    setResetConfirmation('')
+    setResetError('')
+    setResetSuccess('')
+    setResetOpen(true)
+  }
+
+  const submitPasswordReset = async (event) => {
+    event.preventDefault()
+    setResetError('')
+    const isAdminUser = user.roles.some((role) => role === 'admin' || role === 'super_admin')
+    if (!isPasswordStrongEnough(resetPassword, { admin: isAdminUser })) {
+      setResetError(isAdminUser
+        ? 'Use 8–128 characters, including an uppercase letter, a number, and a special character.'
+        : 'Use at least 5 characters, including a number and a special character.')
+      return
+    }
+    if (resetPassword !== resetConfirmation) {
+      setResetError('Passwords do not match.')
+      return
+    }
+
+    setResetBusy(true)
+    try {
+      await apiRequest(`/admin/users/${user.id}/password-reset`, {
+        method: 'POST',
+        body: JSON.stringify({ newPassword: resetPassword }),
+      })
+      setResetOpen(false)
+      setResetPassword('')
+      setResetConfirmation('')
+      setResetSuccess('Temporary password set. The user must change it at their next sign-in.')
+      if (user.id === adminUser?.id) await refreshUser()
+    } catch (requestError) {
+      setResetError(requestError.message || 'Unable to reset this user’s password.')
+    } finally {
+      setResetBusy(false)
+    }
+  }
+
   if (loading) {
     return <main className={styles.profilePage}><p role="status">Loading current production user data…</p></main>
   }
@@ -161,6 +213,7 @@ function AdminUserProfile() {
         <dl className={styles.contactDetails}>
           <div><dt><ProfileIcon name="phone" /><span className={styles.srOnly}>Phone</span></dt><dd>{user.phone}</dd></div>
           <div><dt><ProfileIcon name="mail" /><span className={styles.srOnly}>Email</span></dt><dd>{user.email}</dd></div>
+          <div><dt><ProfileIcon name="lock" /><span className={styles.srOnly}>Sign-in method</span></dt><dd>{user.authProvider === 'google' ? 'Google sign-in' : 'Email and password'}</dd></div>
           <div><dt><ProfileIcon name="calendar" /><span className={styles.srOnly}>Joined</span></dt><dd>Joined: {user.joinDate}</dd></div>
         </dl>
 
@@ -171,9 +224,18 @@ function AdminUserProfile() {
         </div>
 
         <div className={styles.profileActions}>
+          {user.authProvider === 'credentials' && (
+            <button className={styles.resetButton} type="button" onClick={openPasswordReset} disabled={resetBusy}>
+              <ProfileIcon name="lock" />Reset Password
+            </button>
+          )}
           <button className={styles.blockButton} type="button" onClick={updateActiveStatus} disabled={busy}>
             <ProfileIcon name="lock" /> {busy ? 'Updating…' : user.isActive ? 'Deactivate User' : 'Activate User'}
           </button>
+          {resetSuccess && <p className={styles.formSuccess} role="status">{resetSuccess}</p>}
+          {user.authProvider === 'google' && (
+            <p className={styles.googleAuthNotice}>This account uses Google sign-in. Its password is managed by Google.</p>
+          )}
         </div>
       </section>
 
@@ -232,6 +294,64 @@ function AdminUserProfile() {
             : <div className={styles.address}><ProfileIcon name="home" /><p>No saved delivery addresses.</p></div>}
         </section>
       </div>
+      {resetOpen && (
+        <div className={styles.modalBackdrop}>
+          <section
+            className={styles.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="password-reset-title"
+          >
+            <div className={styles.modalHeading}>
+              <h2 id="password-reset-title">Set a temporary password</h2>
+              <button type="button" aria-label="Close password reset" onClick={() => setResetOpen(false)} disabled={resetBusy}>
+                <ProfileIcon name="close" />
+              </button>
+            </div>
+            <form className={styles.editForm} onSubmit={submitPasswordReset}>
+              <p className={styles.modalDescription}>
+                Share this temporary password with the user securely. They must choose a new password at their next sign-in. No email will be sent.
+              </p>
+              <label>
+                Temporary password
+                <input
+                  autoFocus
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={user.roles.some((role) => role === 'admin' || role === 'super_admin') ? 8 : 5}
+                  maxLength={128}
+                  required
+                  value={resetPassword}
+                  onChange={(event) => setResetPassword(event.target.value)}
+                />
+              </label>
+              <PasswordStrength
+                password={resetPassword}
+                admin={user.roles.some((role) => role === 'admin' || role === 'super_admin')}
+              />
+              <label>
+                Confirm temporary password
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={user.roles.some((role) => role === 'admin' || role === 'super_admin') ? 8 : 5}
+                  maxLength={128}
+                  required
+                  value={resetConfirmation}
+                  onChange={(event) => setResetConfirmation(event.target.value)}
+                />
+              </label>
+              {resetError && <p className={styles.formError} role="alert">{resetError}</p>}
+              <div className={styles.modalActions}>
+                <button className={styles.cancelButton} type="button" onClick={() => setResetOpen(false)} disabled={resetBusy}>Cancel</button>
+                <button className={styles.saveButton} type="submit" disabled={resetBusy}>
+                  {resetBusy ? 'Resetting…' : 'Reset Password'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </main>
   )
 }

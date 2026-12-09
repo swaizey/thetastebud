@@ -34,6 +34,7 @@ const Chat = lazy(() => import('./pages/Messages/Chat.jsx'))
 const ComingSoon = lazy(() => import('./pages/ComingSoon/ComingSoon.jsx'))
 const Login = lazy(() => import('./pages/Login/Login.jsx'))
 const Register = lazy(() => import('./pages/Register/Register.jsx'))
+const PasswordSetupRequired = lazy(() => import('./pages/Login/PasswordSetupRequired.jsx'))
 
 function RequireAuth({ children, adminOnly = false }) {
   const { user, loading } = useAuth()
@@ -91,7 +92,12 @@ function PublicChatLink({ mobileQuickNav = false }) {
 
 function App() {
   const { pathname } = useLocation()
-  const isStandalonePage = pathname.startsWith('/admin') || pathname === '/login' || pathname === '/register'
+  const { user } = useAuth()
+  const isAdmin = user?.roles?.some((role) => role === 'admin' || role === 'super_admin')
+  const isStandalonePage = pathname.startsWith('/admin')
+    || pathname === '/login'
+    || pathname === '/register'
+    || pathname === '/password-setup'
   const isMessagesPage = pathname === '/messages' || pathname.startsWith('/messages/')
   const isMobileAppPage = pathname === '/home'
     || pathname === '/'
@@ -102,6 +108,10 @@ function App() {
     || pathname === '/order'
     || isMessagesPage
 
+  if (user?.passwordSetupRequired && !isAdmin && pathname !== '/password-setup') {
+    return <Navigate to="/password-setup" replace state={{ from: pathname }} />
+  }
+
   return (
     <>
       {!isStandalonePage && <Nav />}
@@ -109,6 +119,7 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/password-setup" element={<RequireAuth><PasswordSetupRequired /></RequireAuth>} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin" element={<RequireAuth adminOnly><AdminLayout /></RequireAuth>}>
             <Route index element={<AdminDashboard />} />

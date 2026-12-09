@@ -67,6 +67,8 @@ export default function Login() {
     const isAdmin = user.roles?.some((role) => role === 'admin' || role === 'super_admin')
     if (isAdmin) {
       logout().then(() => setError('Administrator login is disabled on this customer login page.'))
+    } else if (user.passwordSetupRequired) {
+      navigate('/password-setup', { replace: true })
     } else {
       navigate(returnTo, { replace: true })
     }
@@ -126,6 +128,10 @@ export default function Login() {
         if (isAdmin) {
           await logout()
           setError('Administrator login is disabled on this customer login page.')
+          return
+        }
+        if (authenticatedUser.passwordSetupRequired) {
+          navigate('/password-setup', { replace: true })
           return
         }
         navigate(returnTo, { replace: true })
