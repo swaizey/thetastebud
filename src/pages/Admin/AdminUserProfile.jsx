@@ -224,7 +224,7 @@ function AdminUserProfile() {
         </div>
 
         <div className={styles.profileActions}>
-          {user.authProvider === 'credentials' && (
+          {adminUser?.roles?.includes('super_admin') && user.authProvider === 'credentials' && (
             <button className={styles.resetButton} type="button" onClick={openPasswordReset} disabled={resetBusy}>
               <ProfileIcon name="lock" />Reset Password
             </button>
