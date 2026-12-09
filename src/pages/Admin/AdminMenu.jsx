@@ -19,6 +19,14 @@ const emptyDraft = {
   published: true,
 }
 
+function countMeals(items, predicate = () => true) {
+  return new Set(
+    items
+      .filter(predicate)
+      .map((item) => `${item.categoryId}:${item.group_name || item.id}`),
+  ).size
+}
+
 function MenuIcon({ name }) {
   const paths = {
     meal: <><path d="M3 13h18l-2 7H5z" /><path d="M5 10c1.5-3 3.8-4 7-4s5.5 1 7 4" /></>,
@@ -514,8 +522,9 @@ function AdminMenu() {
   }
 
   const totalOrders = items.reduce((total, item) => total + item.orders, 0)
-  const availableItems = items.filter((item) => item.available).length
-  const publishedItems = items.filter((item) => item.published).length
+  const totalMeals = countMeals(items)
+  const availableMeals = countMeals(items, (item) => item.available)
+  const publishedMeals = countMeals(items, (item) => item.published)
 
   return (
     <main className={styles.menuPage}>
@@ -525,12 +534,12 @@ function AdminMenu() {
       <section className={styles.menuMetrics} aria-label="Menu summary">
         <article className={styles.metricCard}>
           <span className={`${styles.metricIcon} ${styles.peach}`}><MenuIcon name="meal" /></span>
-          <strong>{items.length}</strong><span>Total Menu Items</span>
+          <strong>{totalMeals}</strong><span>Total Menu Meals</span>
           <MenuIcon name="meal" />
         </article>
         <article className={styles.metricCard}>
           <span className={`${styles.metricIcon} ${styles.pink}`}><MenuIcon name="heart" /></span>
-          <strong>{availableItems}</strong><span>Available Items</span>
+          <strong>{availableMeals}</strong><span>Available Meals</span>
           <MenuIcon name="heart" />
         </article>
         <article className={styles.metricCard}>
@@ -540,7 +549,7 @@ function AdminMenu() {
         </article>
         <article className={styles.metricCard}>
           <span className={`${styles.metricIcon} ${styles.green}`}><MenuIcon name="sales" /></span>
-          <strong>{publishedItems}</strong><span>Published Items</span>
+          <strong>{publishedMeals}</strong><span>Published Meals</span>
           <MenuIcon name="sales" />
         </article>
       </section>
