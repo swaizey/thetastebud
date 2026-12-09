@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useInfiniteList } from '../../hooks/useInfiniteList.js'
 import styles from './AdminOrders.module.css'
 import { apiRequestAll } from '../../utils/api'
 import { formatDateTime } from '../../utils/dateTime.js'
 
-const pageSize = 6
 const statusNames = ['Pending', 'Confirmed', 'Preparing', 'Ready for Pickup', 'On the Way', 'Delivered', 'Cancelled']
 const statusValues = {
   Pending: 'pending',
@@ -94,7 +94,6 @@ function AdminOrders() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All Status')
   const [dateFilter, setDateFilter] = useState('All Time')
-  const [page, setPage] = useState(1)
 
   const fetchOrders = useCallback(async () => {
     const records = await apiRequestAll('/admin/orders')
@@ -162,14 +161,13 @@ function AdminOrders() {
     })
   }, [orders, search, statusFilter, dateFilter])
 
-  const pageCount = Math.max(1, Math.ceil(filteredOrders.length / pageSize))
-  const currentPage = Math.min(page, pageCount)
-  const visibleOrders = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-  const pageWindowStart = Math.floor((currentPage - 1) / 5) * 5 + 1
-  const pageNumbers = Array.from(
-    { length: Math.min(5, pageCount - pageWindowStart + 1) },
-    (_, index) => pageWindowStart + index,
-  )
+  const filterKey = JSON.stringify([search, statusFilter, dateFilter])
+  const {
+    visibleItems: visibleOrders,
+    hasMore,
+    loadMore,
+    sentinelRef,
+  } = useInfiniteList(filteredOrders, filterKey)
 
   const openOrderEditor = (order) => {
     const sourceQuery = order.source === 'checkout' ? '?source=checkout' : ''
@@ -178,7 +176,6 @@ function AdminOrders() {
 
   const handleFilter = (setter) => (event) => {
     setter(event.target.value)
-    setPage(1)
   }
 
   const statsCards = [
@@ -214,10 +211,7 @@ function AdminOrders() {
               type="search"
               placeholder="Search by customer name, phone or order ID..."
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value)
-                setPage(1)
-              }}
+              onChange={(event) => setSearch(event.target.value)}
             />
           </label>
           <label className={styles.selectWrap}>
@@ -244,7 +238,9 @@ function AdminOrders() {
           </button>
         </div>
 
-        <p className={styles.ticketHint}>Select any order status to open its edit page.</p>
+        <p className={styles.ticketHint}>
+          Select any order status to open its edit page. Showing {visibleOrders.length} of {filteredOrders.length} orders.
+        </p>
         <div className={styles.ticketBoard}>
           <div className={styles.ticketGrid}>
             {visibleOrders.map((order) => (
@@ -305,32 +301,11 @@ function AdminOrders() {
             )}
           </div>
 
-          <footer className={styles.tableFooter}>
-            <span>
-              {filteredOrders.length === 0
-                ? 'Showing 0 orders'
-                : `Showing ${(currentPage - 1) * pageSize + 1} – ${Math.min(currentPage * pageSize, filteredOrders.length)} of ${filteredOrders.length} orders`}
-            </span>
-            <nav className={styles.pagination} aria-label="Order list pages">
-              <button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-                <OrderIcon name="previous" />
-              </button>
-              {pageNumbers.map((pageNumber) => (
-                <button
-                  className={pageNumber === currentPage ? styles.currentPage : ''}
-                  type="button"
-                  aria-current={pageNumber === currentPage ? 'page' : undefined}
-                  key={pageNumber}
-                  onClick={() => setPage(pageNumber)}
-                >
-                  {pageNumber}
-                </button>
-              ))}
-              <button type="button" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>
-                <OrderIcon name="next" />
-              </button>
-            </nav>
-          </footer>
+          {hasMore && (
+            <div className={styles.infiniteControls} ref={sentinelRef}>
+              <button type="button" onClick={loadMore}>Load more orders</button>
+            </div>
+          )}
         </div>
       </section>
 

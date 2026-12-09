@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MealImage from '../../components/MealImage.jsx'
+import { useInfiniteList } from '../../hooks/useInfiniteList.js'
 import styles from './AdminMenu.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 
-const pageSize = 6
 const createCategoryValue = '__create_category__'
 const emptyDraft = {
   name: '',
@@ -187,7 +187,6 @@ function AdminMenu() {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('All Categories')
   const [sortBy, setSortBy] = useState('Popular')
-  const [page, setPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [modal, setModal] = useState({ type: null })
   const [draft, setDraft] = useState(emptyDraft)
@@ -269,9 +268,13 @@ function AdminMenu() {
     })
   }, [items, search, categoryFilter, sortBy])
 
-  const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize))
-  const currentPage = Math.min(page, pageCount)
-  const visibleItems = filteredItems.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const filterKey = JSON.stringify([search, categoryFilter, sortBy])
+  const {
+    visibleItems,
+    hasMore,
+    loadMore,
+    sentinelRef,
+  } = useInfiniteList(filteredItems, filterKey)
   const allVisibleSelected = visibleItems.length > 0 &&
     visibleItems.every((item) => selectedIds.has(item.id))
 
@@ -464,7 +467,6 @@ function AdminMenu() {
       }
 
       setSortBy('Newest First')
-      setPage(1)
       closeModal()
       await refreshMenu()
     } catch (error) {
@@ -554,7 +556,6 @@ function AdminMenu() {
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value)
-                setPage(1)
               }}
             />
           </label>
@@ -564,7 +565,6 @@ function AdminMenu() {
               value={categoryFilter}
               onChange={(event) => {
                 setCategoryFilter(event.target.value)
-                setPage(1)
               }}
             >
               <option>All Categories</option>
@@ -591,87 +591,82 @@ function AdminMenu() {
           </button>
         </div>
 
-        <div className={styles.menuTableWrap}>
-          <table className={styles.menuTable}>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all visible menu items"
-                    checked={allVisibleSelected}
-                    onChange={toggleVisibleItems}
-                  />
-                </th>
-                <th scope="col">Image</th>
-                <th scope="col">Title</th>
-                <th scope="col">Price</th>
-                <th scope="col">Info</th>
-                <th scope="col">Visibility</th>
-                <th scope="col">Orders</th>
-                <th scope="col">Status</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className={styles.menuCardsWrap}>
+          <div className={styles.cardListToolbar}>
+            <label>
+              <input
+                type="checkbox"
+                aria-label="Select all visible menu items"
+                checked={allVisibleSelected}
+                onChange={toggleVisibleItems}
+              />
+              <span>Select visible items</span>
+            </label>
+            <span>Showing {visibleItems.length} of {filteredItems.length} items</span>
+          </div>
+          {visibleItems.length > 0 ? (
+            <div className={styles.menuCardGrid}>
               {visibleItems.map((item) => (
-                <tr className={selectedIds.has(item.id) ? styles.selectedRow : ''} key={item.id}>
-                  <td><input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => toggleItem(item.id)} /></td>
-                  <td><MealImage className={styles.itemImage} src={item.imageUrl} alt="" /></td>
-                  <td className={styles.itemName}>{item.name}</td>
-                  <td className={styles.price}>{new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(item.price)}</td>
-                  <td className={styles.description}>{item.description}</td>
-                  <td>{item.published ? 'Published' : 'Unpublished'}</td>
-                  <td><span className={styles.orders}><MenuIcon name="cart" /> {item.orders}</span></td>
-                  <td>
-                    <span className={`${styles.statusBadge} ${item.available ? styles.available : styles.outOfStock}`}>
-                      <span aria-hidden="true" />{item.available ? 'Available' : 'Out of Stock'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className={styles.rowActions}>
-                      <button type="button" aria-label={`Edit ${item.name}`} onClick={() => openEdit(item)}>
-                        <MenuIcon name="edit" />
-                      </button>
-                      <button className={styles.deleteAction} type="button" aria-label={`Delete ${item.name}`} onClick={() => setModal({ type: 'delete', item })}>
-                        <MenuIcon name="trash" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {visibleItems.length === 0 && (
-                <tr><td className={styles.emptyResult} colSpan="9">No menu items match your search.</td></tr>
-              )}
-            </tbody>
-          </table>
-
-          <footer className={styles.tableFooter}>
-            <span>
-              {filteredItems.length === 0
-                ? 'Showing 0 menu items'
-                : `Showing ${(currentPage - 1) * pageSize + 1} – ${Math.min(currentPage * pageSize, filteredItems.length)} of ${filteredItems.length} menu items`}
-            </span>
-            <nav className={styles.pagination} aria-label="Menu item pages">
-              <button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-                <MenuIcon name="previous" />
-              </button>
-              {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => (
-                <button
-                  className={pageNumber === currentPage ? styles.currentPage : ''}
-                  type="button"
-                  aria-current={pageNumber === currentPage ? 'page' : undefined}
-                  key={pageNumber}
-                  onClick={() => setPage(pageNumber)}
+                <article
+                  className={`${styles.menuCard} ${selectedIds.has(item.id) ? styles.menuCardSelected : ''}`}
+                  key={item.id}
                 >
-                  {pageNumber}
-                </button>
+                  <header className={styles.menuCardHeader}>
+                    <label className={styles.cardSelect}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${item.name}`}
+                        checked={selectedIds.has(item.id)}
+                        onChange={() => toggleItem(item.id)}
+                      />
+                      <span>Select item</span>
+                    </label>
+                    <span className={item.published ? styles.publishedBadge : styles.unpublishedBadge}>
+                      {item.published ? 'Published' : 'Unpublished'}
+                    </span>
+                  </header>
+                  <MealImage className={styles.menuCardImage} src={item.imageUrl} alt="" />
+                  <div className={styles.menuCardContent}>
+                    <span className={styles.menuCardCategory}>{item.category}</span>
+                    <h3>{item.name}</h3>
+                    <strong className={styles.menuCardPrice}>
+                      {new Intl.NumberFormat('en-NG', {
+                        style: 'currency',
+                        currency: 'NGN',
+                        maximumFractionDigits: 0,
+                      }).format(item.price)}
+                    </strong>
+                    <p className={styles.menuCardDescription}>{item.description}</p>
+                    <div className={styles.menuCardMeta}>
+                      <span className={`${styles.statusBadge} ${item.available ? styles.available : styles.outOfStock}`}>
+                        <span aria-hidden="true" />{item.available ? 'Available' : 'Out of Stock'}
+                      </span>
+                      <span className={styles.orders}><MenuIcon name="cart" /> {item.orders} orders</span>
+                    </div>
+                  </div>
+                  <footer className={styles.menuCardActions}>
+                    <button type="button" onClick={() => openEdit(item)}>
+                      <MenuIcon name="edit" /> Edit
+                    </button>
+                    <button
+                      className={styles.deleteAction}
+                      type="button"
+                      onClick={() => setModal({ type: 'delete', item })}
+                    >
+                      <MenuIcon name="trash" /> Archive
+                    </button>
+                  </footer>
+                </article>
               ))}
-              <button type="button" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>
-                <MenuIcon name="next" />
-              </button>
-            </nav>
-          </footer>
+            </div>
+          ) : (
+            <p className={styles.emptyResult}>No menu items match your search.</p>
+          )}
+          {hasMore && (
+            <div className={styles.infiniteControls} ref={sentinelRef}>
+              <button type="button" onClick={loadMore}>Load more menu items</button>
+            </div>
+          )}
         </div>
       </section>
 

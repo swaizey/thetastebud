@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useInfiniteList } from '../../hooks/useInfiniteList.js'
 import styles from './AdminUsers.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 import { formatDateTime } from '../../utils/dateTime.js'
-
-const pageSize = 6
 
 function UserIcon({ name }) {
   const paths = {
@@ -56,7 +55,6 @@ function AdminUsers() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All Users')
   const [dateFilter, setDateFilter] = useState('All Time')
-  const [page, setPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
 
   const fetchUsers = useCallback(async () => {
@@ -122,17 +120,15 @@ function AdminUsers() {
     })
   }, [users, search, statusFilter, dateFilter])
 
-  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize))
-  const currentPage = Math.min(page, pageCount)
-  const visibleUsers = filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-  const hasFilters = Boolean(search.trim()) || statusFilter !== 'All Users' || dateFilter !== 'All Time'
+  const filterKey = JSON.stringify([search, statusFilter, dateFilter])
+  const {
+    visibleItems: visibleUsers,
+    hasMore,
+    loadMore,
+    sentinelRef,
+  } = useInfiniteList(filteredUsers, filterKey)
   const allVisibleSelected = visibleUsers.length > 0 &&
     visibleUsers.every((user) => selectedIds.has(user.id))
-  const pageWindowStart = Math.floor((currentPage - 1) / 5) * 5 + 1
-  const pageNumbers = Array.from(
-    { length: Math.min(5, pageCount - pageWindowStart + 1) },
-    (_, index) => pageWindowStart + index,
-  )
 
   const toggleUser = (userId) => {
     setSelectedIds((current) => {
@@ -154,7 +150,6 @@ function AdminUsers() {
 
   const setFilter = (setter) => (event) => {
     setter(event.target.value)
-    setPage(1)
   }
 
   const updateActiveStatus = async (user) => {
@@ -207,10 +202,7 @@ function AdminUsers() {
               type="search"
               placeholder="Search by name, email or phone..."
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value)
-                setPage(1)
-              }}
+              onChange={(event) => setSearch(event.target.value)}
             />
           </label>
 
@@ -243,122 +235,84 @@ function AdminUsers() {
           </button>
         </div>
 
-        <div className={styles.userTableWrap}>
-          <table className={styles.userTable}>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all visible users"
-                    checked={allVisibleSelected}
-                    onChange={toggleVisibleUsers}
-                  />
-                </th>
-                <th scope="col">User</th>
-                <th scope="col">Phone</th>
-                <th scope="col">Email</th>
-                <th scope="col">Join Date</th>
-                <th scope="col">Total Orders</th>
-                <th scope="col">Status</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className={styles.userCardsWrap}>
+          <div className={styles.cardListToolbar}>
+            <label>
+              <input
+                type="checkbox"
+                aria-label="Select all visible users"
+                checked={allVisibleSelected}
+                onChange={toggleVisibleUsers}
+              />
+              <span>Select visible users</span>
+            </label>
+            <span>Showing {visibleUsers.length} of {filteredUsers.length} users</span>
+          </div>
+          {visibleUsers.length > 0 ? (
+            <div className={styles.userCardGrid}>
               {visibleUsers.map((user) => (
-                <tr key={user.id} className={selectedIds.has(user.id) ? styles.selectedRow : ''}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${user.name}`}
-                      checked={selectedIds.has(user.id)}
-                      onChange={() => toggleUser(user.id)}
-                    />
-                  </td>
-                  <td>
-                    <div className={styles.userCell}>
-                      <Link
-                        className={styles.avatarLink}
-                        to={`/admin/users/${user.id}`}
-                        state={{ user }}
-                        aria-label={`View ${user.name}'s profile`}
-                      >
-                        <UserAvatar user={user} />
-                      </Link>
-                      <span><strong>{user.name}</strong><small>#{user.id}</small></span>
-                    </div>
-                  </td>
-                  <td>{user.phone}</td>
-                  <td>{user.email}</td>
-                  <td>{user.joinDate}</td>
-                  <td className={styles.orderCount}>{user.totalOrders}</td>
-                  <td>
+                <article
+                  className={`${styles.userCard} ${selectedIds.has(user.id) ? styles.userCardSelected : ''}`}
+                  key={user.id}
+                >
+                  <header className={styles.userCardHeader}>
+                    <label className={styles.cardSelect}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${user.name}`}
+                        checked={selectedIds.has(user.id)}
+                        onChange={() => toggleUser(user.id)}
+                      />
+                      <span>Select user</span>
+                    </label>
                     <span className={`${styles.statusBadge} ${styles[`status${user.status}`]}`}>
                       <span aria-hidden="true" />
                       {user.status}
                     </span>
-                  </td>
-                  <td>
-                    <div className={styles.rowActions}>
-                      <Link to={`/admin/users/${user.id}`} state={{ user }} aria-label={`View ${user.name}`}>
-                        <UserIcon name="eye" />
-                      </Link>
-                      <button
-                        type="button"
-                        aria-label={`${user.isActive ? 'Deactivate' : 'Activate'} ${user.name}`}
-                        disabled={busyUserId === user.id}
-                        onClick={() => updateActiveStatus(user)}
-                      >
-                        <UserIcon name={user.isActive ? 'close' : 'check'} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                  </header>
+                  <div className={styles.userCardIdentity}>
+                    <Link
+                      className={styles.avatarLink}
+                      to={`/admin/users/${user.id}`}
+                      state={{ user }}
+                      aria-label={`View ${user.name}'s profile`}
+                    >
+                      <UserAvatar user={user} />
+                    </Link>
+                    <span><strong>{user.name}</strong><small>#{user.id}</small></span>
+                  </div>
+                  <dl className={styles.userCardDetails}>
+                    <div><dt>Email</dt><dd>{user.email}</dd></div>
+                    <div><dt>Phone</dt><dd>{user.phone}</dd></div>
+                    <div><dt>Joined</dt><dd>{user.joinDate}</dd></div>
+                    <div><dt>Total orders</dt><dd>{user.totalOrders}</dd></div>
+                    <div><dt>Roles</dt><dd>{user.roles.length ? user.roles.join(', ') : 'Customer'}</dd></div>
+                  </dl>
+                  <footer className={styles.userCardActions}>
+                    <Link to={`/admin/users/${user.id}`} state={{ user }}>
+                      <UserIcon name="eye" /> View profile
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={`${user.isActive ? 'Deactivate' : 'Activate'} ${user.name}`}
+                      disabled={busyUserId === user.id}
+                      onClick={() => updateActiveStatus(user)}
+                    >
+                      <UserIcon name={user.isActive ? 'close' : 'check'} />
+                      {user.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </footer>
+                </article>
               ))}
-              {visibleUsers.length === 0 && (
-                <tr>
-                  <td className={styles.emptyResult} colSpan="8">No users match these filters.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          <footer className={styles.tableFooter}>
-            <span>
-              {filteredUsers.length === 0
-                ? 'Showing 0 users'
-                : `Showing ${(currentPage - 1) * pageSize + 1} – ${Math.min(currentPage * pageSize, filteredUsers.length)} of ${hasFilters ? `${filteredUsers.length} matching` : users.length.toLocaleString('en-NG')} users`}
-            </span>
-            <nav className={styles.pagination} aria-label="User list pages">
-              <button
-                type="button"
-                aria-label="Previous page"
-                disabled={currentPage === 1}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                <UserIcon name="previous" />
-              </button>
-              {pageNumbers.map((pageNumber) => (
-                <button
-                  className={pageNumber === currentPage ? styles.currentPage : ''}
-                  type="button"
-                  aria-current={pageNumber === currentPage ? 'page' : undefined}
-                  key={pageNumber}
-                  onClick={() => setPage(pageNumber)}
-                >
-                  {pageNumber}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-label="Next page"
-                disabled={currentPage === pageCount}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                <UserIcon name="next" />
-              </button>
-            </nav>
-          </footer>
+            </div>
+          ) : (
+            <p className={styles.emptyResult}>No users match these filters.</p>
+          )}
+          {hasMore && (
+            <div className={styles.infiniteControls} ref={sentinelRef}>
+              <button type="button" onClick={loadMore}>Load more users</button>
+            </div>
+          )}
         </div>
       </section>
 
