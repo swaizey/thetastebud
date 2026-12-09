@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import MealImage from '../../components/MealImage.jsx'
 import styles from './AdminOrderDetails.module.css'
 import { apiRequest } from '../../utils/api'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 const statuses = [
   ['pending', 'Pending'],
@@ -55,7 +56,7 @@ function formatAmount(minor, currency = 'NGN') {
 
 function formatOrderDate(date) {
   const parsedDate = new Date(date)
-  return `${parsedDate.toLocaleDateString('en-NG', { dateStyle: 'medium' })} • ${parsedDate.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}`
+  return formatDateTime(parsedDate)
 }
 
 function toLocalDateTimeValue(timestamp) {
@@ -211,7 +212,7 @@ function AdminOrderDetails() {
   const address = [order.address_line, order.city, order.region, order.country].filter(Boolean).join(', ') ||
     (isCheckoutOrder ? 'Not collected; confirm with the customer.' : 'No delivery address provided.')
   const expectedDelivery = draftDeliveryAt
-    ? new Date(draftDeliveryAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+    ? formatDateTime(draftDeliveryAt)
     : 'Not scheduled'
 
   return (

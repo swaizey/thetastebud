@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import styles from './AdminOrders.module.css'
 import { apiRequestAll } from '../../utils/api'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 const pageSize = 6
 const statusNames = ['Pending', 'Confirmed', 'Preparing', 'Ready for Pickup', 'On the Way', 'Delivered', 'Cancelled']
@@ -70,10 +71,8 @@ function formatAmount(amount) {
 }
 
 function formatOrderDate(date) {
-  const parsedDate = new Date(date)
   return {
-    date: parsedDate.toLocaleDateString('en-NG', { dateStyle: 'medium' }),
-    time: parsedDate.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' }),
+    date: formatDateTime(date),
   }
 }
 
@@ -83,7 +82,6 @@ function OrderDate({ date }) {
   return (
     <time className={styles.orderDate} dateTime={date}>
       <span>{formattedDate.date}</span>
-      <small>{formattedDate.time}</small>
     </time>
   )
 }
@@ -114,7 +112,7 @@ function AdminOrders() {
         status: statusLabels[record.status] || record.status,
         statusValue: record.status,
         eta: record.expected_delivery_at
-          ? new Date(record.expected_delivery_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+          ? formatDateTime(record.expected_delivery_at)
           : '—',
       }))
   }, [])

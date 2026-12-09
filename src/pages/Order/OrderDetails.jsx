@@ -6,6 +6,7 @@ import { useOrder } from '../../context/useOrder'
 import { readCart, saveCart } from '../../utils/orderStorage'
 import { apiRequest } from '../../utils/api.js'
 import styles from './OrderDetails.module.css'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 const money = (amount) => `₦${amount.toLocaleString('en-NG')}`
 const steps = ['Order Placed', 'Preparing', 'On The Way', 'Delivered']
@@ -44,7 +45,7 @@ function formatDate(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+    : formatDateTime(date)
 }
 
 function mapRemoteOrder(savedOrder, source) {

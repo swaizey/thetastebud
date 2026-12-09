@@ -1,5 +1,5 @@
 .root {
-  position: absolute;
+  position: fixed;
   z-index: 45;
   top: 25px;
   right: max(1.5rem, calc((100% - 1360px) / 2));
@@ -12,6 +12,14 @@
   z-index: 50;
 }
 
+.inline {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  z-index: auto;
+}
+
 .trigger {
   position: relative;
   z-index: 2;
@@ -22,7 +30,7 @@
   border: 1px solid rgb(255 176 146 / 68%);
   border-radius: 50%;
   background: transparent;
-  color: #fff7f0;
+  color: #000;
   cursor: pointer;
 }
 
@@ -46,6 +54,20 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
+}
+
+.hasUnread svg {
+  transform-origin: 50% 12%;
+  animation: unreadBell 1.8s ease-in-out infinite;
+}
+
+@keyframes unreadBell {
+  0%, 72%, 100% { transform: rotate(0); }
+  77% { transform: rotate(14deg); }
+  82% { transform: rotate(-12deg); }
+  87% { transform: rotate(9deg); }
+  92% { transform: rotate(-6deg); }
+  97% { transform: rotate(3deg); }
 }
 
 .count {
@@ -127,6 +149,23 @@
   font: inherit;
   font-size: 0.72rem;
   font-weight: 700;
+}
+
+.viewAll {
+  display: block;
+  flex: 0 0 auto;
+  padding: 0.8rem 1rem;
+  border-top: 1px solid #f0e5dc;
+  color: #a63b20;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.viewAll:hover,
+.viewAll:focus-visible {
+  background: #fff4ed;
 }
 
 .pushSettings {
@@ -305,7 +344,7 @@
 
 .admin .trigger {
   border-color: #e8d8cf;
-  color: #56392d;
+  color: #000;
 }
 
 .admin .count {
@@ -313,14 +352,6 @@
 }
 
 @media (max-width: 800px) {
-  .menu {
-    display: none;
-  }
-
-  .cart {
-    display: none;
-  }
-
   .root {
     top: 17px;
     right: 4.7rem;
@@ -335,7 +366,7 @@
   .messages .trigger {
     border-color: #f0cbbd;
     background: #fffaf7;
-    color: #683b2e;
+    color: #000;
   }
 
   .messages .count {
@@ -356,7 +387,7 @@
   .profile .trigger {
     border-color: #f0cbbd;
     background: #fffaf7;
-    color: #683b2e;
+    color: #000;
   }
 
   .profile .count {
@@ -370,7 +401,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .trigger {
+  .trigger,
+  .hasUnread svg {
+    animation: none;
     transition: none;
   }
 }

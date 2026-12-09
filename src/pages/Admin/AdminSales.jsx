@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import MealImage from '../../components/MealImage.jsx'
 import styles from './AdminSales.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 function formatCurrency(minor, currency = 'NGN') {
   return new Intl.NumberFormat('en-NG', {
@@ -263,7 +264,7 @@ function AdminSales() {
                 {recentSales.map((order) => {
                   const status = orderStatusLabel(order.status)
                   return <tr key={order.id}>
-                    <td>{new Date(order.created_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                    <td>{formatDateTime(order.created_at)}</td>
                     <td>#{order.order_number}</td>
                     <td>{order.customer_name}</td>
                     <td className={styles.saleAmount}>{formatCurrency(order.total_minor, currency)}</td>

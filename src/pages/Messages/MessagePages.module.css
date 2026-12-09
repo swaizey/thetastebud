@@ -181,7 +181,8 @@
   line-height: 1.5;
 }
 
-.emptyInbox a {
+.emptyInbox a,
+.emptyInbox button {
   margin-top: 0.25rem;
   padding: 0.55rem 0.85rem;
   border-radius: 999px;
@@ -190,6 +191,10 @@
   font-size: 0.72rem;
   font-weight: 750;
   text-decoration: none;
+  cursor: pointer;
+  font-family: inherit;
+  border: 0;
+  color: #351c15;
 }
 
 .emptyInboxIcon {

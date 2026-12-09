@@ -4,6 +4,7 @@ import MealImage from '../../components/MealImage.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import { menuProducts } from '../../data/menuProducts'
 import { readCart, saveCart } from '../../utils/orderStorage'
+import { animateMealToCart } from '../../utils/mealCartAnimation.js'
 import styles from './MealDetails.module.css'
 
 const nutrientRows = [
@@ -69,7 +70,8 @@ function MealDetails() {
     ))
     .slice(0, 4)
 
-  const addToCart = () => {
+  const addToCart = (event) => {
+    animateMealToCart(event.currentTarget)
     setCart((current) => ({ ...current, [product.id]: (current[product.id] || 0) + 1 }))
   }
 
@@ -85,7 +87,7 @@ function MealDetails() {
         <section className={styles.mealHero} aria-labelledby="meal-title">
           <div className={styles.gallery}>
             <div className={styles.mainPhoto}>
-              <MealImage src={activeImage} alt={product.name} />
+              <MealImage src={activeImage} alt={product.name} data-meal-main-image="" />
               <span className={styles.photoCount}>
                 Photo {selectedImageIndex + 1} of {images.length}
               </span>

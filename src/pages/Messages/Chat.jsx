@@ -5,17 +5,9 @@ import styles from './MessagePages.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
 import { MAX_IMAGE_SIZE_BYTES } from '../../utils/videoProcessing.js'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 const MESSAGE_PAGE_SIZE = 30
-
-function formatSentAt(date) {
-  return new Date(date).toLocaleString('en-NG', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
 
 function formatFileSize(size) {
   return size >= 1024 * 1024
@@ -425,7 +417,7 @@ function Chat({ isAdmin = false }) {
                 </p>
                 {message.text && <p className={styles.messageText}>{message.text}</p>}
                 {message.attachment && <MessageAttachment attachment={message.attachment} />}
-                <time dateTime={message.sentAt}>{formatSentAt(message.sentAt)}</time>
+                <time dateTime={message.sentAt}>{formatDateTime(message.sentAt)}</time>
               </div>
             </article>
           )

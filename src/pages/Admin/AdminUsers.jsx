@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './AdminUsers.module.css'
 import { apiRequest, apiRequestAll } from '../../utils/api'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 const pageSize = 6
 
@@ -66,7 +67,7 @@ function AdminUsers() {
         phone: record.phone || '—',
         email: record.email,
         createdAt: record.created_at,
-        joinDate: new Date(record.created_at).toLocaleDateString('en-NG', { dateStyle: 'medium' }),
+        joinDate: formatDateTime(record.created_at, { includeTime: false }),
         joinYear: new Date(record.created_at).getFullYear().toString(),
         totalOrders: Number(record.order_count || 0),
         isActive: Number(record.is_active) === 1,

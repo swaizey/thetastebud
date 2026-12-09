@@ -28,6 +28,7 @@ const UserProfile = lazy(() => import('./pages/Profile/Profile.jsx'))
 const EditProfile = lazy(() => import('./pages/Profile/EditProfile.jsx'))
 const UserFavorites = lazy(() => import('./pages/Profile/UserFavorites.jsx'))
 const UserAddresses = lazy(() => import('./pages/Profile/UserAddresses.jsx'))
+const Notifications = lazy(() => import('./pages/Notifications/Notifications.jsx'))
 const Inbox = lazy(() => import('./pages/Messages/Inbox.jsx'))
 const Chat = lazy(() => import('./pages/Messages/Chat.jsx'))
 const ComingSoon = lazy(() => import('./pages/ComingSoon/ComingSoon.jsx'))
@@ -97,6 +98,7 @@ function App() {
     || pathname === '/menu'
     || pathname.startsWith('/menu/')
     || pathname === '/profile'
+    || pathname === '/notifications'
     || pathname === '/order'
     || isMessagesPage
 
@@ -136,6 +138,7 @@ function App() {
             <Route path="favorites" element={<UserFavorites />} />
             <Route path="addresses" element={<UserAddresses />} />
           </Route>
+          <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
           <Route path="/messages" element={<RequireAuth><Inbox /></RequireAuth>} />
           <Route path="/messages/:conversationId" element={<RequireAuth><Chat /></RequireAuth>} />
           <Route path="/coming-soon" element={<ComingSoon />} />

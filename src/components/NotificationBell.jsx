@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import logo from '../assets/logo.png'
 import { useAuth } from '../context/AuthContext.jsx'
 import { usePushNotifications } from '../hooks/usePushNotifications.js'
 import { apiRequest } from '../utils/api.js'
+import { formatDateTime } from '../utils/dateTime.js'
 import styles from './NotificationBell.module.css'
 
 function NotificationIcon() {
@@ -15,7 +16,7 @@ function NotificationIcon() {
   )
 }
 
-function NotificationBell({ admin = false, home = false, menu = false, profile = false, cart = false, messages = false }) {
+function NotificationBell({ admin = false, home = false, menu = false, profile = false, cart = false, messages = false, inline = false }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const {
@@ -82,7 +83,7 @@ function NotificationBell({ admin = false, home = false, menu = false, profile =
       }
       if (event.key !== 'Tab' || !panelRef.current) return
 
-      const focusable = [...panelRef.current.querySelectorAll('button:not(:disabled)')]
+      const focusable = [...panelRef.current.querySelectorAll('button:not(:disabled), a[href]')]
       if (focusable.length === 0) {
         event.preventDefault()
         panelRef.current.focus()
@@ -114,6 +115,7 @@ function NotificationBell({ admin = false, home = false, menu = false, profile =
 
   const currentUserNotifications = loadedUserId === user.id ? notifications : []
   const currentUnreadCount = loadedUserId === user.id ? unreadCount : 0
+  const unreadNotifications = currentUserNotifications.filter((item) => !item.read_at)
 
   const markAllRead = async () => {
     try {
@@ -156,9 +158,9 @@ function NotificationBell({ admin = false, home = false, menu = false, profile =
   }
 
   return (
-    <div className={`${styles.root} ${admin ? styles.admin : ''} ${home ? styles.home : ''} ${menu ? styles.menu : ''} ${profile ? styles.profile : ''} ${cart ? styles.cart : ''} ${messages ? styles.messages : ''}`} ref={rootRef}>
+    <div className={`${styles.root} ${admin ? styles.admin : ''} ${home ? styles.home : ''} ${menu ? styles.menu : ''} ${profile ? styles.profile : ''} ${cart ? styles.cart : ''} ${messages ? styles.messages : ''} ${inline ? styles.inline : ''}`} ref={rootRef}>
       <button
-        className={styles.trigger}
+        className={`${styles.trigger} ${currentUnreadCount > 0 ? styles.hasUnread : ''}`}
         type="button"
         aria-label={`Notifications${currentUnreadCount ? `, ${currentUnreadCount} unread` : ''}`}
         aria-expanded={open}
@@ -226,11 +228,11 @@ function NotificationBell({ admin = false, home = false, menu = false, profile =
           {!pushSupported && <p className={styles.pushMessage} role="status">Browser notifications are not supported here.</p>}
           {pushMessage && <p className={styles.pushMessage} role="status">{pushMessage}</p>}
           {error && <p className={styles.error} role="status">{error}</p>}
-          {currentUserNotifications.length === 0 && !error ? (
+          {unreadNotifications.length === 0 && !error ? (
             <p className={styles.empty}>You’re all caught up.</p>
           ) : (
             <ul className={styles.list}>
-              {currentUserNotifications.map((item) => (
+              {unreadNotifications.map((item) => (
                 <li key={item.id}>
                   <button
                     className={`${styles.item} ${item.read_at ? '' : styles.unread}`}
@@ -254,13 +256,16 @@ function NotificationBell({ admin = false, home = false, menu = false, profile =
                       </span>
                     )}
                     <time dateTime={item.created_at}>
-                      {new Date(item.created_at).toLocaleString()}
+                      {formatDateTime(item.created_at)}
                     </time>
                   </button>
                 </li>
               ))}
             </ul>
           )}
+          <Link className={styles.viewAll} to="/notifications" onClick={() => setOpen(false)}>
+            View all notifications
+          </Link>
         </section>
         </>
       )}

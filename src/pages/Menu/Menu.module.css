@@ -4,6 +4,13 @@
   min-height: 100vh;
   padding-bottom: 1.5rem;
   background-color: #fff3e8;
+  background-image:
+    linear-gradient(rgb(255 243 232 / 88%), rgb(255 243 232 / 88%)),
+    url('../../assets/catering-pattern.png');
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   color: #28170f;
 }
 
@@ -469,6 +476,65 @@
   border-radius: 14px;
   color: #5d473b;
   text-align: center;
+}
+
+.loadState,
+.endMessage {
+  padding: 1.1rem 0.5rem;
+  color: #765e60;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.loadError {
+  margin: 0.6rem 0;
+  color: #9c2823;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.loadError button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #a9472a;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.infiniteControls {
+  display: grid;
+  min-height: 62px;
+  padding: 0.75rem;
+  place-items: center;
+  color: #765e60;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.infiniteControls button {
+  min-height: 42px;
+  padding: 0.6rem 1rem;
+  border: 1px solid #ff9a76;
+  border-radius: 999px;
+  background: #fff8f4;
+  color: #743b2d;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.infiniteControls button:hover,
+.infiniteControls button:focus-visible {
+  background: #ffe4d7;
+}
+
+.infiniteControls button:focus-visible,
+.loadError button:focus-visible {
+  outline: 3px solid #e85c34;
+  outline-offset: 3px;
 }
 
 .srOnly {

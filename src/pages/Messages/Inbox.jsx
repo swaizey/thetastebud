@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import ProfilePageShell from '../Profile/ProfilePageShell.jsx'
 import styles from './MessagePages.module.css'
-import { apiRequestAll } from '../../utils/api'
+import { apiRequest, apiRequestAll } from '../../utils/api'
 import logo from '../../assets/logo.png'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
-
-function formatUpdatedAt(date) {
-  return new Date(date).toLocaleString('en-NG', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
+import { formatDateTime } from '../../utils/dateTime.js'
 
 function mapConversation(record) {
   return {
@@ -25,24 +17,13 @@ function mapConversation(record) {
   }
 }
 
-function formatCompactUpdatedAt(date) {
-  const updatedAt = new Date(date)
-  const now = new Date()
-  if (updatedAt.toDateString() === now.toDateString()) {
-    return updatedAt.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })
-  }
-
-  const yesterday = new Date(now)
-  yesterday.setDate(now.getDate() - 1)
-  if (updatedAt.toDateString() === yesterday.toDateString()) return 'Yesterday'
-  return updatedAt.toLocaleDateString('en-NG', { month: 'short', day: 'numeric' })
-}
-
 function Inbox({ isAdmin = false }) {
+  const navigate = useNavigate()
   const [conversations, setConversations] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [creatingChat, setCreatingChat] = useState(false)
   const isMounted = useRef(true)
 
   const refreshConversations = useCallback(async (showLoading = true) => {
@@ -78,6 +59,23 @@ function Inbox({ isAdmin = false }) {
       .toLowerCase()
       .includes(normalizedSearch),
   )
+
+  const startChat = async () => {
+    setCreatingChat(true)
+    setError('')
+    try {
+      const response = await apiRequest('/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ subject: 'Customer support' }),
+      })
+      if (!response.data?.id) throw new Error('A support chat could not be opened.')
+      navigate(`/messages/${response.data.id}`)
+    } catch (requestError) {
+      setError(requestError.message || 'A support chat could not be opened.')
+    } finally {
+      setCreatingChat(false)
+    }
+  }
 
   const inboxContent = (
     <section className={`${styles.inboxPanel} ${isAdmin ? '' : styles.customerInboxPanel}`} aria-labelledby="inbox-title">
@@ -139,7 +137,7 @@ function Inbox({ isAdmin = false }) {
                   <span className={styles.conversationTopline}>
                     <strong>{conversation.subject}</strong>
                     <time dateTime={conversation.updatedAt}>
-                      {isAdmin ? formatUpdatedAt(conversation.updatedAt) : formatCompactUpdatedAt(conversation.updatedAt)}
+                      {formatDateTime(conversation.updatedAt)}
                     </time>
                   </span>
                   <span className={styles.conversationSubline}>
@@ -168,7 +166,11 @@ function Inbox({ isAdmin = false }) {
             : isAdmin
               ? 'Customer enquiries will appear here when they contact you.'
               : 'Send us a message and your conversation will appear here.'}</p>
-          {!isAdmin && <Link to="/contact">Contact us</Link>}
+          {!isAdmin && (
+            <button type="button" onClick={startChat} disabled={creatingChat}>
+              {creatingChat ? 'Opening chat…' : 'Start a chat'}
+            </button>
+          )}
         </div>
       )}
       {!loading && <button className={styles.refreshButton} type="button" onClick={() => refreshConversations()}>
@@ -191,12 +193,18 @@ function Inbox({ isAdmin = false }) {
       >
         {inboxContent}
       </ProfilePageShell>
-      <Link className={styles.composeButton} to="/contact" aria-label="Start a new support conversation">
+      <button
+        className={styles.composeButton}
+        type="button"
+        aria-label="Start a new support conversation"
+        onClick={startChat}
+        disabled={creatingChat}
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10" />
           <path d="m14 5 5 5M11 13l8-8 3 3-8 8-4 1z" />
         </svg>
-      </Link>
+      </button>
       <MobileQuickNav active="Chat" />
     </>
   )

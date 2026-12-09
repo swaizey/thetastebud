@@ -20,6 +20,8 @@ import {
   readCart,
   saveCart,
 } from '../../utils/orderStorage'
+import { formatDateTime } from '../../utils/dateTime.js'
+import NotificationBell from '../../components/NotificationBell.jsx'
 
 const tabs = [
   { id: 'cart', label: 'Cart', icon: 'cart' },
@@ -130,7 +132,7 @@ function isValidPhone(phone = '') {
 
 function TabIcon({ name }) {
   const paths = {
-    cart: <><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 8H6" /><circle cx="10" cy="21" r="1" /><circle cx="18" cy="21" r="1" /></>,
+    cart: <><rect x="3" y="7" width="18" height="9" rx="2" /><path d="M6 16v3M18 16v3M8 4v3M12 4v3M16 4v3M7 11h10" /></>,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     check: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
     delivery: <><path d="M3 6h12v11H3zM15 10h4l3 3v4h-7z" /><circle cx="7" cy="19" r="2" /><circle cx="18" cy="19" r="2" /></>,
@@ -226,10 +228,7 @@ function OrderCard({ order }) {
         <p>Order #{order.id}</p>
         <p className={styles.orderDate}>
           <TabIcon name="calendar" />
-          {new Date(order.createdAt).toLocaleString('en-NG', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          })}
+          {formatDateTime(order.createdAt)}
         </p>
         <p className={styles.orderTotal}>Total: <strong>{money(order.total)}</strong></p>
       </div>
@@ -258,6 +257,7 @@ function Order() {
   const [customerEmail, setCustomerEmail] = useState('')
   const [deliveryDraftState, setDeliveryDraftState] = useState(null)
   const [deliveryHistoryState, setDeliveryHistoryState] = useState(null)
+  const [deliveryAddressOpen, setDeliveryAddressOpen] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
   const [checkoutNotice, setCheckoutNotice] = useState('')
   const [checkoutPending, setCheckoutPending] = useState(false)
@@ -661,9 +661,9 @@ function Order() {
               <TabIcon name="back" />
             </button>
             <h1 className={styles.checkoutHeaderTitle}>Checkout</h1>
-            <Link className={styles.checkoutHeaderBrand} to="/home" aria-label="The Taste Bud by Joy home">
-              <img src={logo} alt="The Taste Bud by Joy" />
-            </Link>
+            <div className={styles.orderHeaderActions}>
+              <NotificationBell cart inline />
+            </div>
           </div>
         ) : (
           <>
@@ -674,13 +674,14 @@ function Order() {
               <Link className={styles.mobileOrderBrand} to="/home" aria-label="The Taste Bud by Joy home">
                 <img src={logo} alt="The Taste Bud by Joy" />
               </Link>
-              {activeTab === 'cart' && cart.length > 0 ? (
-                <button className={styles.clearCartButton} type="button" onClick={clearCart}>
-                  <TabIcon name="trash" />Clear Cart
-                </button>
-              ) : (
-                <span className={styles.mobileOrderTopbarSpacer} aria-hidden="true" />
-              )}
+              <div className={styles.orderHeaderActions}>
+                <NotificationBell cart inline />
+                {activeTab === 'cart' && cart.length > 0 && (
+                  <button className={styles.clearCartButton} type="button" onClick={clearCart}>
+                    <TabIcon name="trash" />Clear Cart
+                  </button>
+                )}
+              </div>
             </div>
             <div className={styles.mobileOrderTitle}>
               <h1>{activeTab === 'cart' ? 'Your Cart' : heroCopy.firstLine}</h1>
@@ -894,7 +895,16 @@ function Order() {
                     </div>
                   </fieldset>
                 )}
-                <div className={styles.checkoutAddressForm}>
+                <details
+                  className={styles.checkoutAddressDetails}
+                  open={deliveryAddresses.length === 0 || deliveryAddressOpen}
+                  onToggle={(event) => setDeliveryAddressOpen(event.currentTarget.open)}
+                >
+                  <summary>
+                    <span>Delivery address</span>
+                    <small>{selectedAddressId ? 'Review or edit details' : 'Add delivery details'}</small>
+                  </summary>
+                  <div className={styles.checkoutAddressForm}>
                   {deliveryAddresses.length > 0 ? (
                     <label className={styles.checkoutAddressField}>
                       <span>Previous delivery addresses</span>
@@ -935,7 +945,7 @@ function Order() {
                         autoComplete="name"
                         maxLength={120}
                         name="recipient"
-                        required={Boolean(user)}
+                        required={Boolean(user) && (deliveryAddressOpen || deliveryAddresses.length === 0)}
                         value={deliveryAddress.recipient}
                         onChange={(event) => updateDeliveryAddress('recipient', event.target.value)}
                       />
@@ -947,7 +957,7 @@ function Order() {
                         inputMode="tel"
                         maxLength={24}
                         name="deliveryPhone"
-                        required={Boolean(user)}
+                        required={Boolean(user) && (deliveryAddressOpen || deliveryAddresses.length === 0)}
                         type="tel"
                         value={deliveryAddress.phone}
                         onChange={(event) => updateDeliveryAddress('phone', event.target.value)}
@@ -960,7 +970,7 @@ function Order() {
                         maxLength={300}
                         minLength={5}
                         name="deliveryAddress"
-                        required={Boolean(user)}
+                        required={Boolean(user) && (deliveryAddressOpen || deliveryAddresses.length === 0)}
                         value={deliveryAddress.address}
                         onChange={(event) => updateDeliveryAddress('address', event.target.value)}
                       />
@@ -972,7 +982,7 @@ function Order() {
                         maxLength={100}
                         minLength={2}
                         name="deliveryCity"
-                        required={Boolean(user)}
+                        required={Boolean(user) && (deliveryAddressOpen || deliveryAddresses.length === 0)}
                         value={deliveryAddress.city}
                         onChange={(event) => updateDeliveryAddress('city', event.target.value)}
                       />
@@ -984,7 +994,7 @@ function Order() {
                         maxLength={100}
                         minLength={2}
                         name="deliveryState"
-                        required={Boolean(user)}
+                        required={Boolean(user) && (deliveryAddressOpen || deliveryAddresses.length === 0)}
                         value={deliveryAddress.state}
                         onChange={(event) => updateDeliveryAddress('state', event.target.value)}
                       />
@@ -996,7 +1006,7 @@ function Order() {
                         maxLength={80}
                         minLength={2}
                         name="deliveryCountry"
-                        required={Boolean(user)}
+                        required={Boolean(user) && (deliveryAddressOpen || deliveryAddresses.length === 0)}
                         value={deliveryAddress.country}
                         onChange={(event) => updateDeliveryAddress('country', event.target.value)}
                       />
@@ -1022,7 +1032,8 @@ function Order() {
                   {checkoutNotice && (
                     <p className={styles.checkoutAddressNotice} role="status">{checkoutNotice}</p>
                   )}
-                </div>
+                  </div>
+                </details>
               </section>
 
               <section className={styles.checkoutSection} aria-labelledby="checkout-order-title">
@@ -1144,7 +1155,7 @@ function Order() {
                 <div className={styles.paymentOrderInfo}>
                   <h2>{selectedOrder.items[0].name}{selectedOrder.items.length > 1 ? ` + ${selectedOrder.items.length - 1} more` : ''}</h2>
                   <p>Order #{selectedOrder.id}</p>
-                  <p>{new Date(selectedOrder.createdAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                  <p>{formatDateTime(selectedOrder.createdAt)}</p>
                 </div>
                 <div className={styles.paymentAmount}>
                   <span>Total Amount</span>

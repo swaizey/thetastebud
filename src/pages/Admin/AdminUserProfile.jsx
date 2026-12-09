@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import styles from './AdminUserProfile.module.css'
 import { apiRequest } from '../../utils/api'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 function ProfileIcon({ name }) {
   const paths = {
@@ -71,7 +72,7 @@ function AdminUserProfile() {
         avatar: record.avatar_url,
         isActive: Number(record.is_active) === 1,
         status: Number(record.is_active) === 1 ? 'Active' : 'Inactive',
-        joinDate: new Date(record.created_at).toLocaleDateString('en-NG', { dateStyle: 'medium' }),
+        joinDate: formatDateTime(record.created_at, { includeTime: false }),
         roles: record.roles.map(({ role_name }) => role_name),
         totalOrders: Number(record.orderSummary?.order_count || 0),
       },
@@ -203,7 +204,7 @@ function AdminUserProfile() {
                     <td><strong>#{order.order_number}</strong></td>
                     <td><span className={styles.orderItem}>{order.item_names || `${order.item_count} items`}</span></td>
                     <td>{formatAmount(order.total_minor)}</td>
-                    <td><time className={styles.orderDate}><span>{date.toLocaleDateString('en-NG', { dateStyle: 'medium' })}</span><small>{date.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}</small></time></td>
+                    <td><time className={styles.orderDate}>{formatDateTime(date)}</time></td>
                     <td><span className={`${styles.orderStatus} ${styles[`order${status.replaceAll(' ', '')}`]}`}><span />{status}</span></td>
                     <td><button className={styles.viewOrderButton} type="button" aria-label={`View order ${order.order_number}`} onClick={() => navigate(`/admin/orders/${order.id}`)}><ProfileIcon name="eye" /></button></td>
                   </tr>

@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import { apiRequest } from '../../utils/api.js'
 import styles from './Profile.module.css'
+import { formatDateTime } from '../../utils/dateTime.js'
 
 const ordersPerPage = 100
 
@@ -62,10 +63,7 @@ function formatAmount(amount) {
 }
 
 function formatDate(date) {
-  const parsedDate = new Date(date)
-  const dateLabel = parsedDate.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
-  const timeLabel = parsedDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  return `${dateLabel} • ${timeLabel}`
+  return formatDateTime(date)
 }
 
 function statusLabel(status) {

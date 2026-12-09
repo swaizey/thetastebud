@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import MealImage from '../../components/MealImage.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
@@ -7,7 +7,10 @@ import { readCart, saveCart } from '../../utils/orderStorage'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import heroDish from '../../assets/partyjollof.png'
 import { menuProducts as products } from '../../data/menuProducts'
+import { apiRequest } from '../../utils/api.js'
+import { animateMealToCart } from '../../utils/mealCartAnimation.js'
 
+const MENU_PAGE_SIZE = 24
 const categories = [
   'All',
   'Local Favorites',
@@ -17,6 +20,20 @@ const categories = [
   'Snacks & Drinks',
 ]
 
+function mapApiProduct(item) {
+  return {
+    id: item.id,
+    name: item.variant_label
+      ? `${item.group_name || item.name} - ${item.variant_label}`
+      : item.name,
+    description: item.description || '',
+    category: item.category,
+    categoryId: item.category_id,
+    price: Number(item.price_minor || 0) / 100,
+    image: item.image_url || null,
+  }
+}
+
 function CategoryIcon({ category }) {
   const paths = {
     All: <><path d="M5 3v5M8 3v5M11 3v5M8 8v13M17 3c-2 2-2 5 0 7v11" /></>,
@@ -25,11 +42,19 @@ function CategoryIcon({ category }) {
     Pasta: <><path d="M4 5c4 0 4 14 8 14S16 5 20 5" /><path d="M4 9c4 0 4 10 8 10s4-10 8-10" /></>,
     Grills: <><path d="M5 14h14l-2 6H7z" /><path d="M7 11c-2-2 2-3 0-5M12 11c-2-2 2-3 0-5M17 11c-2-2 2-3 0-5" /></>,
     'Snacks & Drinks': <><path d="M5 8h14l-1 13H6z" /><path d="M8 8V5a4 4 0 0 1 8 0v3M9 13h6" /></>,
+    Proteins: <><path d="M7 4h10l2 5-3 10H8L5 9z" /><path d="M8 9h8" /></>,
+    Stews: <><path d="M4 11h16c0 5-3 8-8 8s-8-3-8-8z" /><path d="M9 8c0-2 1-3 3-3M15 8c0-2-1-3-3-3" /></>,
+    Soups: <><path d="M4 11h16c0 5-3 8-8 8s-8-3-8-8z" /><path d="M7 7c1-2 3-2 4 0M13 7c1-2 3-2 4 0" /></>,
+    'Christmas: Rice & Wraps': <><path d="M3 13h18l-2 6H5z" /><path d="M5 10c1.5-3 3.8-4 7-4s5.5 1 7 4" /></>,
+    'Christmas: Salads': <><circle cx="12" cy="12" r="8" /><path d="M7 13c3 3 7 3 10 0M12 8v8" /></>,
+    'Christmas: Pepper Soups': <><path d="M4 11h16c0 5-3 8-8 8s-8-3-8-8z" /><path d="M8 8c0-2 1-3 3-3M14 8c0-2 1-3 3-3" /></>,
   }
+
+  const icon = paths[category] || paths.All
 
   return (
     <svg className={styles.categoryIcon} viewBox="0 0 24 24" aria-hidden="true">
-      {paths[category]}
+      {icon}
     </svg>
   )
 }
@@ -37,36 +62,241 @@ function CategoryIcon({ category }) {
 function Menu() {
   const location = useLocation()
   const [activeCategory, setActiveCategory] = useState('All')
+  const [apiCategories, setApiCategories] = useState([])
+  const [categoryError, setCategoryError] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(true)
   const [search, setSearch] = useState(() => (
     typeof location.state?.search === 'string' ? location.state.search : ''
   ))
+  const [debouncedSearch, setDebouncedSearch] = useState(() => (
+    typeof location.state?.search === 'string' ? location.state.search : ''
+  ))
+  const [retryKey, setRetryKey] = useState(0)
+  const [menuPage, setMenuPage] = useState({
+    queryKey: '',
+    products: [],
+    offset: 0,
+    hasMore: false,
+    mode: 'loading',
+    loadingMore: false,
+    error: '',
+  })
+  const [fallbackPage, setFallbackPage] = useState({ queryKey: '', count: MENU_PAGE_SIZE })
+  const pageSentinelRef = useRef(null)
+  const pageRequestRef = useRef(0)
+  const loadingMoreRef = useRef(false)
   const { favorites, toggleFavorite } = useFavorites()
+  const [savedCart] = useState(() => readCart())
   const [cart, setCart] = useState(() =>
-    Object.fromEntries(readCart().map(({ id, quantity }) => [id, quantity])),
+    Object.fromEntries(savedCart.map(({ id, quantity }) => [id, quantity])),
+  )
+  const [cartProducts, setCartProducts] = useState(() =>
+    Object.fromEntries(savedCart.map((item) => [item.id, item])),
   )
 
   useEffect(() => {
-    const cartItems = products
-      .filter((product) => cart[product.id] > 0)
-      .map((product) => ({ ...product, quantity: cart[product.id] }))
-    saveCart(cartItems)
-  }, [cart])
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
 
-  const visibleProducts = products.filter((product) => {
+  useEffect(() => {
+    let active = true
+    apiRequest('/menu/categories')
+      .then((categoryResponse) => {
+        if (!Array.isArray(categoryResponse.data)) {
+          throw new TypeError('Menu categories response must be an array.')
+        }
+        if (active) {
+          setApiCategories(categoryResponse.data)
+          setActiveCategory((current) => (
+            current === 'All' || categoryResponse.data.some((category) => category.name === current)
+              ? current
+              : 'All'
+          ))
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setCategoryError(requestError.message || 'Menu categories could not be loaded.')
+          setActiveCategory('All')
+        }
+      })
+    return () => { active = false }
+  }, [])
+
+  const searchTerm = debouncedSearch.trim().slice(0, 100)
+  const selectedCategory = apiCategories.find((category) => category.name === activeCategory)
+  const selectedCategoryId = selectedCategory?.id || ''
+  const queryKey = JSON.stringify([activeCategory, searchTerm, retryKey])
+  const categoryNames = apiCategories.length
+    ? ['All', ...apiCategories.map((category) => category.name)]
+    : categories
+
+  useEffect(() => {
+    let active = true
+    const requestId = ++pageRequestRef.current
+    loadingMoreRef.current = false
+    const params = new URLSearchParams({
+      limit: String(MENU_PAGE_SIZE),
+      offset: '0',
+    })
+    if (selectedCategoryId) params.set('categoryId', selectedCategoryId)
+    if (searchTerm) params.set('search', searchTerm)
+
+    apiRequest(`/menu/items?${params.toString()}`)
+      .then((response) => {
+        if (!Array.isArray(response.data)) {
+          throw new TypeError('Menu response must be an array.')
+        }
+        if (!active || pageRequestRef.current !== requestId) return
+        const pageProducts = response.data.map(mapApiProduct)
+        setMenuPage({
+          queryKey,
+          products: pageProducts,
+          offset: pageProducts.length,
+          hasMore: pageProducts.length === MENU_PAGE_SIZE,
+          mode: 'api',
+          loadingMore: false,
+          error: '',
+        })
+        setCartProducts((current) => ({
+          ...current,
+          ...Object.fromEntries(pageProducts.map((product) => [product.id, product])),
+        }))
+      })
+      .catch((requestError) => {
+        if (!active || pageRequestRef.current !== requestId) return
+        setMenuPage({
+          queryKey,
+          products: [],
+          offset: 0,
+          hasMore: false,
+          mode: 'fallback',
+          loadingMore: false,
+          error: requestError.message || 'The live menu could not be loaded.',
+        })
+      })
+
+    return () => { active = false }
+  }, [queryKey, searchTerm, selectedCategoryId])
+
+  const pageIsCurrent = menuPage.queryKey === queryKey
+  const isLoadingProducts = !pageIsCurrent || menuPage.mode === 'loading'
+  const usingApi = pageIsCurrent && menuPage.mode === 'api'
+  const usingFallback = pageIsCurrent && menuPage.mode === 'fallback'
+  const fallbackProducts = products.filter((product) => {
     const matchesCategory =
       activeCategory === 'All' || product.category === activeCategory
-    const query = search.trim().toLowerCase()
+    const query = searchTerm.toLowerCase()
     const matchesSearch =
-      !query ||
-      product.name.toLowerCase().includes(query) ||
-      product.description.toLowerCase().includes(query)
+      !query
+      || product.name.toLowerCase().includes(query)
+      || product.description.toLowerCase().includes(query)
 
     return matchesCategory && matchesSearch
   })
+  const fallbackVisibleCount = fallbackPage.queryKey === queryKey
+    ? fallbackPage.count
+    : MENU_PAGE_SIZE
+  const visibleProducts = usingApi
+    ? menuPage.products
+    : usingFallback
+      ? fallbackProducts.slice(0, fallbackVisibleCount)
+      : []
+  const hasMoreProducts = usingApi
+    ? menuPage.hasMore
+    : usingFallback && fallbackVisibleCount < fallbackProducts.length
 
-  const addToCart = (productId) => {
-    setCart((current) => ({ ...current, [productId]: (current[productId] || 0) + 1 }))
+  useEffect(() => {
+    const cartItems = Object.entries(cart)
+      .map(([id, quantity]) => cartProducts[id] ? { ...cartProducts[id], quantity } : null)
+      .filter(Boolean)
+    if (cartItems.length === Object.keys(cart).length) saveCart(cartItems)
+  }, [cart, cartProducts])
+
+  const loadMore = useCallback(async (retry = false) => {
+    if (loadingMoreRef.current) return
+
+    if (usingFallback) {
+      const currentCount = fallbackPage.queryKey === queryKey
+        ? fallbackPage.count
+        : MENU_PAGE_SIZE
+      setFallbackPage({ queryKey, count: currentCount + MENU_PAGE_SIZE })
+      return
+    }
+
+    if (!usingApi || !menuPage.hasMore || (menuPage.error && !retry)) return
+    loadingMoreRef.current = true
+    const requestId = pageRequestRef.current
+    setMenuPage((current) => current.queryKey === queryKey
+      ? { ...current, loadingMore: true, error: '' }
+      : current)
+
+    const params = new URLSearchParams({
+      limit: String(MENU_PAGE_SIZE),
+      offset: String(menuPage.offset),
+    })
+    if (selectedCategoryId) params.set('categoryId', selectedCategoryId)
+    if (searchTerm) params.set('search', searchTerm)
+
+    try {
+      const response = await apiRequest(`/menu/items?${params.toString()}`)
+      if (!Array.isArray(response.data)) {
+        throw new TypeError('Menu response must be an array.')
+      }
+      if (pageRequestRef.current !== requestId) return
+      const nextProducts = response.data.map(mapApiProduct)
+      setMenuPage((current) => current.queryKey === queryKey
+        ? {
+          ...current,
+          products: [...current.products, ...nextProducts],
+          offset: current.offset + nextProducts.length,
+          hasMore: nextProducts.length === MENU_PAGE_SIZE,
+          loadingMore: false,
+          error: '',
+        }
+        : current)
+      setCartProducts((current) => ({
+        ...current,
+        ...Object.fromEntries(nextProducts.map((product) => [product.id, product])),
+      }))
+    } catch (requestError) {
+      if (pageRequestRef.current === requestId) {
+        setMenuPage((current) => current.queryKey === queryKey
+          ? {
+            ...current,
+            loadingMore: false,
+            error: requestError.message || 'More meals could not be loaded.',
+          }
+          : current)
+      }
+    } finally {
+      if (pageRequestRef.current === requestId) loadingMoreRef.current = false
+    }
+  }, [
+    fallbackPage,
+    menuPage,
+    queryKey,
+    searchTerm,
+    selectedCategoryId,
+    usingApi,
+    usingFallback,
+  ])
+
+  useEffect(() => {
+    if (!hasMoreProducts || !pageSentinelRef.current || !('IntersectionObserver' in window)) {
+      return undefined
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMore()
+    }, { rootMargin: '400px 0px' })
+    observer.observe(pageSentinelRef.current)
+    return () => observer.disconnect()
+  }, [hasMoreProducts, loadMore])
+
+  const addToCart = (product) => {
+    setCart((current) => ({ ...current, [product.id]: (current[product.id] || 0) + 1 }))
+    setCartProducts((current) => ({ ...current, [product.id]: product }))
   }
 
   const cartCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0)
@@ -127,7 +357,7 @@ function Menu() {
           id="menu-category-filters"
           aria-label="Filter menu by category"
         >
-          {categories.map((category) => (
+          {categoryNames.map((category) => (
             <button
               className={`${styles.categoryButton} ${activeCategory === category ? styles.categoryActive : ''}`}
               key={category}
@@ -140,6 +370,11 @@ function Menu() {
             </button>
           ))}
         </nav>
+        {categoryError && (
+          <p className={styles.loadError} role="status">
+            Meal categories could not be loaded: {categoryError}
+          </p>
+        )}
 
         <section className={styles.menuSection} aria-labelledby="menu-section-title">
           <div className={styles.sectionHeading}>
@@ -168,7 +403,9 @@ function Menu() {
             </p>
           )}
 
-          {visibleProducts.length > 0 ? (
+          {isLoadingProducts ? (
+            <p className={styles.loadState} role="status">Loading meals…</p>
+          ) : visibleProducts.length > 0 ? (
             <div className={styles.productGrid}>
               {visibleProducts.map((product) => {
                 const isFavorite = favorites.includes(product.id)
@@ -187,6 +424,7 @@ function Menu() {
                           src={product.image}
                           alt={product.name}
                           loading="lazy"
+                          data-meal-image=""
                         />
                       </Link>
                       <button
@@ -216,7 +454,10 @@ function Menu() {
                           className={styles.addButton}
                           type="button"
                           aria-label={`Add ${product.name} to cart${quantityInCart > 0 ? `; ${quantityInCart} already added` : ''}`}
-                          onClick={() => addToCart(product.id)}
+                          onClick={(event) => {
+                            animateMealToCart(event.currentTarget)
+                            addToCart(product)
+                          }}
                         >
                           <span className={styles.addButtonPlus} aria-hidden="true">+</span>
                         </button>
@@ -228,6 +469,34 @@ function Menu() {
             </div>
           ) : (
             <p className={styles.emptyState}>No dishes found. Try another search or category.</p>
+          )}
+          {usingFallback && menuPage.error && (
+            <p className={styles.loadError} role="status">
+              The live menu could not be loaded ({menuPage.error}). Showing locally available meals.
+              {' '}
+              <button type="button" onClick={() => setRetryKey((current) => current + 1)}>
+                Retry
+              </button>
+            </p>
+          )}
+          {hasMoreProducts && visibleProducts.length > 0 && (
+            <div className={styles.infiniteControls} ref={pageSentinelRef}>
+              {usingApi && menuPage.loadingMore ? (
+                <p role="status">Loading more meals…</p>
+              ) : menuPage.error && usingApi ? (
+                <p className={styles.loadError} role="alert">
+                  {menuPage.error}{' '}
+                  <button type="button" onClick={() => loadMore(true)}>Retry loading more</button>
+                </p>
+              ) : (
+                <button type="button" onClick={() => loadMore()}>
+                  Load more meals
+                </button>
+              )}
+            </div>
+          )}
+          {visibleProducts.length > 0 && !hasMoreProducts && (
+            <p className={styles.endMessage}>You’ve reached the end of the menu.</p>
           )}
         </section>
 

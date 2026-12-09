@@ -51,9 +51,17 @@ function Nav() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [navHidden, setNavHidden] = useState(false)
   const [navScrolled, setNavScrolled] = useState(window.scrollY > 16)
+  const [isMobileView, setIsMobileView] = useState(() => window.matchMedia('(max-width: 800px)').matches)
   const [cartCount, setCartCount] = useState(() =>
     readCart().reduce((count, item) => count + item.quantity, 0),
   )
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 800px)')
+    const updateViewport = () => setIsMobileView(mediaQuery.matches)
+    mediaQuery.addEventListener('change', updateViewport)
+    return () => mediaQuery.removeEventListener('change', updateViewport)
+  }, [])
 
   useEffect(() => {
     let previousScrollY = window.scrollY
@@ -183,6 +191,7 @@ function Nav() {
         <div className={styles.headerActions}>
           <Link
             className={styles.cartLink}
+            data-cart-target="stove"
             to="/order"
             aria-label={`Shopping cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
             onClick={() => setMenuOpen(false)}
@@ -196,9 +205,8 @@ function Nav() {
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 8H6" />
-              <circle cx="10" cy="21" r="1" />
-              <circle cx="18" cy="21" r="1" />
+              <rect x="3" y="7" width="18" height="9" rx="2" />
+              <path d="M6 16v3M18 16v3M8 4v3M12 4v3M16 4v3M7 11h10" />
             </svg>
             <span className={styles.cartCount} aria-hidden="true">{cartCount}</span>
           </Link>
@@ -236,13 +244,13 @@ function Nav() {
       {isMenuPage && (
         <Link
           className={styles.menuCartLink}
+          data-cart-target="stove"
           to="/order"
           aria-label={`Shopping cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 8H6" />
-            <circle cx="10" cy="21" r="1" />
-            <circle cx="18" cy="21" r="1" />
+            <rect x="3" y="7" width="18" height="9" rx="2" />
+            <path d="M6 16v3M18 16v3M8 4v3M12 4v3M16 4v3M7 11h10" />
           </svg>
           <span>{cartCount}</span>
         </Link>
@@ -254,7 +262,15 @@ function Nav() {
         onClick={() => setMenuOpen(false)}
       />
     </header>
-    <NotificationBell home={isHomePage} menu={isMenuPage} profile={isProfilePage} cart={isOrderPage} messages={isMessagesPage} />
+    {(!isOrderPage || !isMobileView) && (
+      <NotificationBell
+        home={isHomePage}
+        menu={isMenuPage}
+        profile={isProfilePage}
+        cart={isOrderPage}
+        messages={isMessagesPage}
+      />
+    )}
     </>
   )
 }
