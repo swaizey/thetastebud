@@ -4,7 +4,7 @@ import MealImage from '../../components/MealImage.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import { menuProducts } from '../../data/menuProducts'
 import { readCart, saveCart } from '../../utils/orderStorage'
-import { apiRequest } from '../../utils/api.js'
+import { apiRequest, apiRequestAll } from '../../utils/api.js'
 import { animateMealToCart } from '../../utils/mealCartAnimation.js'
 import styles from './MealDetails.module.css'
 
@@ -63,8 +63,20 @@ function MealDetails() {
   useEffect(() => {
     let active = true
     apiRequest(`/menu/items/${encodeURIComponent(mealId)}`)
-      .then((response) => {
-        const product = mapApiMeal(response.data)
+      .then(async (response) => {
+        let data = response.data
+        if (data.group_name && !Array.isArray(data.variants)) {
+          const params = new URLSearchParams({
+            categoryId: data.category_id,
+            search: data.group_name,
+          })
+          const menuRows = await apiRequestAll(`/menu/items?${params.toString()}`)
+          data = {
+            ...data,
+            variants: menuRows.filter((item) => item.group_name === data.group_name),
+          }
+        }
+        const product = mapApiMeal(data)
         if (active) setRemoteMeal({ mealId, product, loading: false, error: '' })
       })
       .catch((error) => {

@@ -19,12 +19,41 @@ const emptyDraft = {
   published: true,
 }
 
-function countMeals(items, predicate = () => true) {
-  return new Set(
-    items
-      .filter(predicate)
-      .map((item) => `${item.categoryId}:${item.group_name || item.id}`),
-  ).size
+function groupMenuItems(items) {
+  const groups = new Map()
+  for (const item of items) {
+    const key = `${item.categoryId}:${item.group_name || item.id}`
+    let group = groups.get(key)
+    if (!group) {
+      group = {
+        key,
+        name: item.group_name || item.name,
+        category: item.category,
+        imageUrl: item.imageUrl,
+        description: item.description,
+        variants: [],
+      }
+      groups.set(key, group)
+    }
+    group.variants.push(item)
+  }
+
+  return [...groups.values()].map((group) => {
+    const variants = group.variants.sort((first, second) =>
+      Number(first.variant_order || 0) - Number(second.variant_order || 0)
+      || first.name.localeCompare(second.name))
+    return {
+      ...group,
+      imageUrl: variants.find((variant) => variant.imageUrl)?.imageUrl || group.imageUrl,
+      variants,
+      minPrice: Math.min(...variants.map((variant) => variant.price)),
+      maxPrice: Math.max(...variants.map((variant) => variant.price)),
+      orders: variants.reduce((total, variant) => total + variant.orders, 0),
+      createdAt: Math.max(...variants.map((variant) => variant.createdAt || 0)),
+      available: variants.some((variant) => variant.available),
+      publishedCount: variants.filter((variant) => variant.published).length,
+    }
+  })
 }
 
 function MenuIcon({ name }) {
@@ -258,23 +287,27 @@ function AdminMenu() {
     }
   }
 
+  const groupedItems = useMemo(() => groupMenuItems(items), [items])
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase()
-    const matches = items.filter((item) => {
+    const matches = groupedItems.filter((group) => {
       const matchesQuery =
-        !query || item.name.toLowerCase().includes(query) || item.description.toLowerCase().includes(query)
-      const matchesCategory = categoryFilter === 'All Categories' || item.category === categoryFilter
+        !query
+        || group.name.toLowerCase().includes(query)
+        || group.description.toLowerCase().includes(query)
+        || group.variants.some((variant) => variant.name.toLowerCase().includes(query))
+      const matchesCategory = categoryFilter === 'All Categories' || group.category === categoryFilter
       return matchesQuery && matchesCategory
     })
 
     return matches.sort((first, second) => {
-      if (sortBy === 'Price: Low to High') return first.price - second.price
-      if (sortBy === 'Price: High to Low') return second.price - first.price
+      if (sortBy === 'Price: Low to High') return first.minPrice - second.minPrice
+      if (sortBy === 'Price: High to Low') return second.maxPrice - first.maxPrice
       if (sortBy === 'Name: A to Z') return first.name.localeCompare(second.name)
       if (sortBy === 'Newest First') return (second.createdAt || 0) - (first.createdAt || 0)
       return second.orders - first.orders
     })
-  }, [items, search, categoryFilter, sortBy])
+  }, [groupedItems, search, categoryFilter, sortBy])
 
   const filterKey = JSON.stringify([search, categoryFilter, sortBy])
   const {
@@ -283,8 +316,9 @@ function AdminMenu() {
     loadMore,
     sentinelRef,
   } = useInfiniteList(filteredItems, filterKey)
-  const allVisibleSelected = visibleItems.length > 0 &&
-    visibleItems.every((item) => selectedIds.has(item.id))
+  const visibleVariantIds = visibleItems.flatMap((group) => group.variants.map((item) => item.id))
+  const allVisibleSelected = visibleVariantIds.length > 0 &&
+    visibleVariantIds.every((id) => selectedIds.has(id))
 
   const openAdd = () => {
     imageReaderRef.current?.abort()
@@ -512,19 +546,32 @@ function AdminMenu() {
     })
   }
 
+  const toggleGroup = (group) => {
+    const variantIds = group.variants.map((item) => item.id)
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      const allGroupSelected = variantIds.every((id) => current.has(id))
+      variantIds.forEach((id) => {
+        if (allGroupSelected) next.delete(id)
+        else next.add(id)
+      })
+      return next
+    })
+  }
+
   const toggleVisibleItems = () => {
     setSelectedIds((current) => {
       const next = new Set(current)
-      if (allVisibleSelected) visibleItems.forEach((item) => next.delete(item.id))
-      else visibleItems.forEach((item) => next.add(item.id))
+      if (allVisibleSelected) visibleVariantIds.forEach((id) => next.delete(id))
+      else visibleVariantIds.forEach((id) => next.add(id))
       return next
     })
   }
 
   const totalOrders = items.reduce((total, item) => total + item.orders, 0)
-  const totalMeals = countMeals(items)
-  const availableMeals = countMeals(items, (item) => item.available)
-  const publishedMeals = countMeals(items, (item) => item.published)
+  const totalMeals = groupedItems.length
+  const availableMeals = groupedItems.filter((group) => group.available).length
+  const publishedMeals = groupedItems.filter((group) => group.publishedCount > 0).length
 
   return (
     <main className={styles.menuPage}>
@@ -605,75 +652,153 @@ function AdminMenu() {
             <label>
               <input
                 type="checkbox"
-                aria-label="Select all visible menu items"
+                aria-label="Select all visible meals and their options"
                 checked={allVisibleSelected}
                 onChange={toggleVisibleItems}
               />
-              <span>Select visible items</span>
+              <span>Select visible meals</span>
             </label>
-            <span>Showing {visibleItems.length} of {filteredItems.length} items</span>
+            <span>Showing {visibleItems.length} of {filteredItems.length} meals</span>
           </div>
           {visibleItems.length > 0 ? (
             <div className={styles.menuCardGrid}>
-              {visibleItems.map((item) => (
-                <article
-                  className={`${styles.menuCard} ${selectedIds.has(item.id) ? styles.menuCardSelected : ''}`}
-                  key={item.id}
-                >
-                  <header className={styles.menuCardHeader}>
-                    <label className={styles.cardSelect}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${item.name}`}
-                        checked={selectedIds.has(item.id)}
-                        onChange={() => toggleItem(item.id)}
-                      />
-                      <span>Select item</span>
-                    </label>
-                    <span className={item.published ? styles.publishedBadge : styles.unpublishedBadge}>
-                      {item.published ? 'Published' : 'Unpublished'}
-                    </span>
-                  </header>
-                  <MealImage className={styles.menuCardImage} src={item.imageUrl} alt="" />
-                  <div className={styles.menuCardContent}>
-                    <span className={styles.menuCardCategory}>{item.category}</span>
-                    <h3>{item.name}</h3>
-                    <strong className={styles.menuCardPrice}>
-                      {new Intl.NumberFormat('en-NG', {
-                        style: 'currency',
-                        currency: 'NGN',
-                        maximumFractionDigits: 0,
-                      }).format(item.price)}
-                    </strong>
-                    <p className={styles.menuCardDescription}>{item.description}</p>
-                    <div className={styles.menuCardMeta}>
-                      <span className={`${styles.statusBadge} ${item.available ? styles.available : styles.outOfStock}`}>
-                        <span aria-hidden="true" />{item.available ? 'Available' : 'Out of Stock'}
-                      </span>
-                      <span className={styles.orders}><MenuIcon name="cart" /> {item.orders} orders</span>
+              {visibleItems.map((group) => {
+                const allGroupSelected = group.variants.every((item) => selectedIds.has(item.id))
+                const someGroupSelected = group.variants.some((item) => selectedIds.has(item.id))
+                const allPublished = group.publishedCount === group.variants.length
+                const publishedLabel = allPublished
+                  ? 'Published'
+                  : group.publishedCount > 0
+                    ? 'Partially Published'
+                    : 'Unpublished'
+                const publishedClass = allPublished
+                  ? styles.publishedBadge
+                  : group.publishedCount > 0
+                    ? styles.mixedBadge
+                    : styles.unpublishedBadge
+                const formattedPrice = (price) => new Intl.NumberFormat('en-NG', {
+                  style: 'currency',
+                  currency: 'NGN',
+                  maximumFractionDigits: 0,
+                }).format(price)
+
+                return (
+                  <article
+                    className={`${styles.menuCard} ${someGroupSelected ? styles.menuCardSelected : ''}`}
+                    key={group.key}
+                  >
+                    <header className={styles.menuCardHeader}>
+                      <label className={styles.cardSelect}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select all options for ${group.name}`}
+                          checked={allGroupSelected}
+                          onChange={() => toggleGroup(group)}
+                        />
+                        <span>Select meal</span>
+                      </label>
+                      <span className={publishedClass}>{publishedLabel}</span>
+                    </header>
+                    <MealImage className={styles.menuCardImage} src={group.imageUrl} alt="" />
+                    <div className={styles.menuCardContent}>
+                      <span className={styles.menuCardCategory}>{group.category}</span>
+                      <h3>{group.name}</h3>
+                      <strong className={styles.menuCardPrice}>
+                        {group.minPrice === group.maxPrice
+                          ? formattedPrice(group.minPrice)
+                          : `${formattedPrice(group.minPrice)} – ${formattedPrice(group.maxPrice)}`}
+                      </strong>
+                      <p className={styles.menuCardDescription}>{group.description}</p>
+                      <div className={styles.menuCardMeta}>
+                        <span className={`${styles.statusBadge} ${group.available ? styles.available : styles.outOfStock}`}>
+                          <span aria-hidden="true" />{group.available ? 'Available' : 'Out of Stock'}
+                        </span>
+                        <span className={styles.orders}>
+                          <MenuIcon name="cart" /> {group.orders} orders
+                        </span>
+                      </div>
+                      {group.variants.length > 1 ? (
+                        <details className={styles.variantOptions}>
+                          <summary>{group.variants.length} measurement options</summary>
+                          <ul className={styles.variantList}>
+                            {group.variants.map((item) => (
+                              <li className={styles.variantRow} key={item.id}>
+                                <div className={styles.variantHeading}>
+                                  <label className={styles.cardSelect}>
+                                    <input
+                                      type="checkbox"
+                                      aria-label={`Select ${group.name} ${item.variant_label || 'option'}`}
+                                      checked={selectedIds.has(item.id)}
+                                      onChange={() => toggleItem(item.id)}
+                                    />
+                                    <span>{item.variant_label || 'Standard option'}</span>
+                                  </label>
+                                  <strong>{formattedPrice(item.price)}</strong>
+                                </div>
+                                <div className={styles.variantMeta}>
+                                  <span className={`${styles.statusBadge} ${item.available ? styles.available : styles.outOfStock}`}>
+                                    <span aria-hidden="true" />{item.available ? 'Available' : 'Out of Stock'}
+                                  </span>
+                                  <span className={item.published ? styles.publishedBadge : styles.unpublishedBadge}>
+                                    {item.published ? 'Published' : 'Unpublished'}
+                                  </span>
+                                  <span className={styles.orders}>{item.orders} orders</span>
+                                </div>
+                                <div className={`${styles.menuCardActions} ${styles.variantActions}`}>
+                                  <button type="button" onClick={() => openEdit(item)}>
+                                    <MenuIcon name="edit" /> Edit option
+                                  </button>
+                                  <button
+                                    className={styles.deleteAction}
+                                    type="button"
+                                    onClick={() => setModal({ type: 'delete', item })}
+                                  >
+                                    <MenuIcon name="trash" /> Archive
+                                  </button>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : (
+                        <div className={styles.variantSingle}>
+                          <div className={styles.variantHeading}>
+                            <label className={styles.cardSelect}>
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${group.name}`}
+                                checked={allGroupSelected}
+                                onChange={() => toggleGroup(group)}
+                              />
+                              <span>{group.variants[0].variant_label || 'Standard option'}</span>
+                            </label>
+                            <strong>{formattedPrice(group.variants[0].price)}</strong>
+                          </div>
+                          <div className={`${styles.menuCardActions} ${styles.variantActions}`}>
+                            <button type="button" onClick={() => openEdit(group.variants[0])}>
+                              <MenuIcon name="edit" /> Edit
+                            </button>
+                            <button
+                              className={styles.deleteAction}
+                              type="button"
+                              onClick={() => setModal({ type: 'delete', item: group.variants[0] })}
+                            >
+                              <MenuIcon name="trash" /> Archive
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                  <footer className={styles.menuCardActions}>
-                    <button type="button" onClick={() => openEdit(item)}>
-                      <MenuIcon name="edit" /> Edit
-                    </button>
-                    <button
-                      className={styles.deleteAction}
-                      type="button"
-                      onClick={() => setModal({ type: 'delete', item })}
-                    >
-                      <MenuIcon name="trash" /> Archive
-                    </button>
-                  </footer>
-                </article>
-              ))}
+                  </article>
+                )
+              })}
             </div>
           ) : (
             <p className={styles.emptyResult}>No menu items match your search.</p>
           )}
           {hasMore && (
             <div className={styles.infiniteControls} ref={sentinelRef}>
-              <button type="button" onClick={loadMore}>Load more menu items</button>
+              <button type="button" onClick={loadMore}>Load more meals</button>
             </div>
           )}
         </div>

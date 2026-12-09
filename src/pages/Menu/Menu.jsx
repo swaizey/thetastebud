@@ -7,7 +7,7 @@ import { readCart, saveCart } from '../../utils/orderStorage'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import heroDish from '../../assets/partyjollof.png'
 import { menuProducts as products } from '../../data/menuProducts'
-import { apiRequest } from '../../utils/api.js'
+import { apiRequest, apiRequestAll } from '../../utils/api.js'
 import { animateMealToCart } from '../../utils/mealCartAnimation.js'
 
 const MENU_PAGE_SIZE = 24
@@ -184,28 +184,33 @@ function Menu() {
     let active = true
     const requestId = ++pageRequestRef.current
     loadingMoreRef.current = false
-    const params = new URLSearchParams({
-      limit: String(MENU_PAGE_SIZE),
-      offset: '0',
-    })
-    if (selectedCategoryId) params.set('categoryId', selectedCategoryId)
-    if (searchTerm) params.set('search', searchTerm)
+    const filters = new URLSearchParams()
+    if (selectedCategoryId) filters.set('categoryId', selectedCategoryId)
+    if (searchTerm) filters.set('search', searchTerm)
+    const params = new URLSearchParams(filters)
+    params.set('limit', String(MENU_PAGE_SIZE))
+    params.set('offset', '0')
+    const menuPath = `/menu/items?${params.toString()}`
+    const allMenuPath = `/menu/items${filters.toString() ? `?${filters.toString()}` : ''}`
 
-    apiRequest(`/menu/items?${params.toString()}`)
-      .then((response) => {
+    apiRequest(menuPath)
+      .then(async (response) => {
         if (!Array.isArray(response.data)) {
           throw new TypeError('Menu response must be an array.')
         }
-        if (typeof response.meta?.hasMore !== 'boolean' || !Number.isInteger(response.meta?.nextOffset)) {
-          throw new TypeError('Menu pagination response is invalid.')
-        }
+        const supportsGroupPagination =
+          typeof response.meta?.hasMore === 'boolean'
+          && Number.isInteger(response.meta?.nextOffset)
+        const menuRows = supportsGroupPagination
+          ? response.data
+          : await apiRequestAll(allMenuPath)
         if (!active || pageRequestRef.current !== requestId) return
-        const pageProducts = response.data.map(mapApiProduct)
+        const pageProducts = menuRows.map(mapApiProduct)
         setMenuPage({
           queryKey,
           products: pageProducts,
-          offset: response.meta.nextOffset,
-          hasMore: response.meta.hasMore,
+          offset: supportsGroupPagination ? response.meta.nextOffset : pageProducts.length,
+          hasMore: supportsGroupPagination ? response.meta.hasMore : false,
           mode: 'api',
           loadingMore: false,
           error: '',
@@ -283,12 +288,11 @@ function Menu() {
       ? { ...current, loadingMore: true, error: '' }
       : current)
 
-    const params = new URLSearchParams({
-      limit: String(MENU_PAGE_SIZE),
-      offset: String(menuPage.offset),
-    })
+    const params = new URLSearchParams()
     if (selectedCategoryId) params.set('categoryId', selectedCategoryId)
     if (searchTerm) params.set('search', searchTerm)
+    params.set('limit', String(MENU_PAGE_SIZE))
+    params.set('offset', String(menuPage.offset))
 
     try {
       const response = await apiRequest(`/menu/items?${params.toString()}`)

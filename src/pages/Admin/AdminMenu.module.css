@@ -322,6 +322,15 @@
   color: #72645e;
 }
 
+.mixedBadge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: #fff1cf;
+  color: #8a5a00;
+  font-size: 0.59rem;
+  font-weight: 700;
+}
+
 .menuCardImage {
   display: block;
   width: 100%;
@@ -366,6 +375,73 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.variantOptions,
+.variantSingle {
+  margin-top: 0.35rem;
+  border-top: 1px solid #f1e2dc;
+}
+
+.variantOptions summary {
+  padding: 0.7rem 0 0.35rem;
+  color: #8b4937;
+  cursor: pointer;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.variantOptions summary:focus-visible {
+  outline: 2px solid #ff9a79;
+  outline-offset: 2px;
+}
+
+.variantList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.variantRow {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid #f4e9e4;
+}
+
+.variantHeading,
+.variantMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.variantHeading > strong {
+  color: #a9472a;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.variantMeta .statusBadge {
+  padding: 0.28rem 0.45rem;
+  font-size: 0.58rem;
+}
+
+.variantMeta .orders {
+  color: #71595b;
+  font-size: 0.62rem;
+}
+
+.variantActions {
+  padding: 0;
+}
+
+.variantSingle {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.65rem;
 }
 
 .menuCardMeta {
