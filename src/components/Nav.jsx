@@ -3,11 +3,11 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { FiUser } from 'react-icons/fi'
 import logo from '../assets/logo.png'
 import menuFood from '../assets/partyjollof.png'
-import customerAvatar from '../assets/customer2.png'
 import { CART_CHANGE_EVENT, readCart } from '../utils/orderStorage'
 import styles from './components.module.css'
 import { useAuth } from '../context/AuthContext.jsx'
 import NotificationBell from './NotificationBell.jsx'
+import ProfileAvatar from './ProfileAvatar.jsx'
 
 const links = [
   { label: 'Home', to: '/home' },
@@ -47,7 +47,6 @@ function Nav() {
   const isMessagesPage = pathname === '/messages' || pathname.startsWith('/messages/')
   const avatarSrc = user?.avatarUrl
     || (user?.avatarMediaId && `/api/v1/media/${encodeURIComponent(user.avatarMediaId)}`)
-    || (user ? customerAvatar : null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [navHidden, setNavHidden] = useState(false)
   const [navScrolled, setNavScrolled] = useState(window.scrollY > 16)
@@ -235,8 +234,8 @@ function Nav() {
           to={user ? '/profile' : '/login'}
           aria-label={user ? 'Open your profile' : 'Sign in'}
         >
-          {avatarSrc
-            ? <img src={avatarSrc} alt="" />
+          {user
+            ? <ProfileAvatar className={styles.homeProfileAvatar} src={avatarSrc} />
             : <span className={styles.visitorIcon} aria-hidden="true"><FiUser /></span>}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
         </NavLink>

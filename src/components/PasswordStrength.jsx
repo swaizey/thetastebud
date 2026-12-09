@@ -1,8 +1,8 @@
 import { getPasswordRequirements } from '../utils/passwordPolicy.js'
 import styles from './PasswordStrength.module.css'
 
-export default function PasswordStrength({ password }) {
-  const requirements = getPasswordRequirements(password)
+export default function PasswordStrength({ password, admin = false }) {
+  const requirements = getPasswordRequirements(password, { admin })
   const metCount = requirements.filter((requirement) => requirement.met).length
   const strongEnough = requirements.every((requirement) => requirement.met)
   const strength = password.length === 0 ? 'Not set' : strongEnough ? 'Strong' : 'Weak'

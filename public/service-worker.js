@@ -44,6 +44,9 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body,
       tag: payload.tag || 'new-order',
+      renotify: true,
+      silent: false,
+      vibrate: [200, 100, 200],
       icon: '/notification-logo.png',
       badge: '/notification-logo.png',
       data: { url },

@@ -117,13 +117,13 @@
   text-align: center;
 }
 
-.sidebarProfile img {
+.sidebarAvatar {
+  display: grid;
   width: 78px;
   height: 78px;
   margin-bottom: 0.3rem;
   border: 3px solid #ffe4d7;
   border-radius: 50%;
-  object-fit: cover;
 }
 
 .sidebarProfile strong {
@@ -324,11 +324,10 @@
 }
 
 .largeAvatar {
-  display: block;
+  display: grid;
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  object-fit: cover;
 }
 
 .cameraBadge {
@@ -939,12 +938,11 @@
     background: #f3ded4;
   }
 
-  .mobileAvatarWrap > img {
-    display: block;
+  .mobileProfileAvatar {
+    display: grid;
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    object-fit: cover;
   }
 
   .mobileCameraBadge {

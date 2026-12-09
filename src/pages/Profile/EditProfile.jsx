@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import customerAvatar from '../../assets/customer2.png'
 import heroFood from '../../assets/partyjollof.png'
 import AccountSidebar from './AccountSidebar.jsx'
+import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import profileStyles from './Profile.module.css'
 import styles from './EditProfile.module.css'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -236,8 +236,8 @@ function EditProfile() {
               <section className={styles.personalSection} aria-labelledby="personal-info-title">
                 <div className={styles.photoColumn}>
                   <div className={styles.photoWrap}>
-                    <img src={draft.photo || customerAvatar} alt={`${draft.name} profile`} />
-                    <span><EditIcon name="camera" /></span>
+                    <ProfileAvatar className={styles.photoAvatar} src={draft.photo} />
+                    <span className={styles.photoCameraBadge}><EditIcon name="camera" /></span>
                   </div>
                   <button
                     ref={changePhotoButtonRef}

@@ -97,7 +97,7 @@ export default function Login() {
           const password = String(form.get('newPassword'))
           const confirmation = String(form.get('newConfirmation'))
           if (!isPasswordStrongEnough(password)) {
-            setError('Use 8–128 characters, including an uppercase letter, a number, and a special character.')
+            setError('Use at least 5 characters, including a number and a special character.')
             return
           }
           if (password !== confirmation) {
@@ -306,7 +306,7 @@ export default function Login() {
                       name="newPassword"
                       type="password"
                       autoComplete="new-password"
-                      minLength={8}
+                      minLength={5}
                       maxLength={128}
                       required
                       placeholder="New password"
@@ -320,7 +320,7 @@ export default function Login() {
                   <span>Confirm new password</span>
                   <div className={styles.inputWrap}>
                     <Icon name="lock" />
-                    <input name="newConfirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required placeholder="Confirm new password" />
+                    <input name="newConfirmation" type="password" autoComplete="new-password" minLength={5} maxLength={128} required placeholder="Confirm new password" />
                   </div>
                 </label>
               </>

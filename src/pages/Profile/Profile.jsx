@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AccountSidebar from './AccountSidebar.jsx'
-import customerAvatar from '../../assets/customer2.png'
 import heroFood from '../../assets/partyjollof.png'
+import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { useAccountProfile } from '../../hooks/useAccountProfile.js'
 import { usePushNotifications } from '../../hooks/usePushNotifications.js'
@@ -166,7 +166,7 @@ function CustomerProfile() {
             </div>
             <div className={styles.informationBody}>
               <div className={styles.largeAvatarWrap}>
-                <img className={styles.largeAvatar} src={profile.photo || customerAvatar} alt={`${profile.name} profile`} />
+                <ProfileAvatar className={styles.largeAvatar} src={profile.photo} />
                 <span className={styles.cameraBadge}><ProfileIcon name="camera" /></span>
               </div>
               <div className={styles.profileDetails}>
@@ -263,7 +263,7 @@ function CustomerProfile() {
       <div className={styles.mobileProfile}>
         <section className={styles.mobileProfileIntro} aria-labelledby="mobile-profile-name">
           <Link className={styles.mobileAvatarWrap} to="/profile/edit" state={{ profile }} aria-label="Edit profile photo">
-            <img src={profile.photo || customerAvatar} alt="" />
+            <ProfileAvatar className={styles.mobileProfileAvatar} src={profile.photo} />
             <span className={styles.mobileCameraBadge}><ProfileIcon name="camera" /></span>
           </Link>
           <h1 id="mobile-profile-name">{profile.name || 'Your Profile'}</h1>

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import customerAvatar from '../../assets/customer2.png'
+import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import styles from './Profile.module.css'
 
@@ -45,7 +45,7 @@ function AccountSidebar({ profile, active }) {
   return (
     <aside className={styles.sidebar}>
       <div className={styles.sidebarProfile}>
-        <img src={profile.photo || customerAvatar} alt="" />
+        <ProfileAvatar className={styles.sidebarAvatar} src={profile.photo} />
         <strong>{profile.name}</strong>
         <span>{profile.email}</span>
       </div>

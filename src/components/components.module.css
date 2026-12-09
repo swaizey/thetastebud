@@ -221,12 +221,11 @@
     text-decoration: none;
   }
 
-  .homeProfile img {
+  .homeProfileAvatar {
     width: 46px;
     height: 46px;
     border: 2px solid #fff;
     border-radius: 50%;
-    object-fit: cover;
   }
 
   .visitorIcon {
@@ -245,7 +244,7 @@
     height: 24px;
   }
 
-  .homeProfile svg {
+  .homeProfile > svg {
     width: 18px;
     height: 18px;
     fill: none;

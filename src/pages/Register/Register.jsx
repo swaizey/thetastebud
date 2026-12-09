@@ -55,7 +55,7 @@ export default function Register() {
     const password = String(form.get('password'))
     const confirmation = String(form.get('confirmation'))
     if (!isPasswordStrongEnough(password)) {
-      setError('Use 8–128 characters, including an uppercase letter, a number, and a special character.')
+      setError('Use at least 5 characters, including a number and a special character.')
       setSubmitting(false)
       return
     }
@@ -147,7 +147,7 @@ export default function Register() {
                 <input
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  minLength={8}
+                  minLength={5}
                   maxLength={128}
                   required
                   autoComplete="new-password"

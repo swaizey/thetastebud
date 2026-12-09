@@ -21,7 +21,7 @@ function AdminPasswordSetup() {
       setError('Passwords do not match.')
       return
     }
-    if (!isPasswordStrongEnough(newPassword)) {
+    if (!isPasswordStrongEnough(newPassword, { admin: true })) {
       setError('Use 8–128 characters, including an uppercase letter, a number, and a special character.')
       return
     }
@@ -69,7 +69,7 @@ function AdminPasswordSetup() {
               />
             </div>
           </label>
-          <PasswordStrength password={newPassword} />
+          <PasswordStrength password={newPassword} admin />
           <label className={styles.field}>
             <span>Confirm new password</span>
             <div className={styles.inputWrap}>
