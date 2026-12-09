@@ -50,7 +50,7 @@ function MealDetails() {
   const { mealId } = useParams()
   const fallbackProduct = menuProducts.find((meal) => meal.id === mealId)
   const [remoteMeal, setRemoteMeal] = useState({ mealId: null, product: null, loading: true, error: '' })
-  const [selectedVariantId, setSelectedVariantId] = useState(mealId)
+  const [selectedVariant, setSelectedVariant] = useState({ mealId, id: mealId })
   const [savedCart] = useState(() => readCart())
   const [cart, setCart] = useState(() =>
     Object.fromEntries(savedCart.map(({ id, quantity }) => [id, quantity])),
@@ -62,7 +62,6 @@ function MealDetails() {
 
   useEffect(() => {
     let active = true
-    setRemoteMeal({ mealId, product: null, loading: true, error: '' })
     apiRequest(`/menu/items/${encodeURIComponent(mealId)}`)
       .then((response) => {
         const product = mapApiMeal(response.data)
@@ -81,11 +80,6 @@ function MealDetails() {
     return () => { active = false }
   }, [mealId])
 
-  useEffect(() => {
-    setSelectedVariantId(mealId)
-    setSelectedPhoto({ mealId, index: 0 })
-  }, [mealId])
-
   const product = (remoteMeal.mealId === mealId && remoteMeal.product) || fallbackProduct
   const mealLoading = remoteMeal.mealId !== mealId || remoteMeal.loading
   const variants = product?.variants || (product ? [{
@@ -98,8 +92,9 @@ function MealDetails() {
     image: product.image,
     isAvailable: true,
   }] : [])
+  const selectedVariantId = selectedVariant.mealId === mealId ? selectedVariant.id : mealId
   const requestedVariant = variants.find((variant) => variant.id === selectedVariantId)
-  const selectedVariant = requestedVariant?.isAvailable
+  const activeVariant = requestedVariant?.isAvailable
     ? requestedVariant
     : variants.find((variant) => variant.isAvailable) || requestedVariant || variants[0]
 
@@ -138,16 +133,16 @@ function MealDetails() {
 
   const images = Array.isArray(product.images) && product.images.length > 0
     ? product.images
-    : [selectedVariant?.image || product.image]
+    : [activeVariant?.image || product.image]
   const selectedImageIndex = selectedPhoto.mealId === mealId ? selectedPhoto.index : 0
-  const activeImage = images[selectedImageIndex] || selectedVariant?.image || product.image
+  const activeImage = images[selectedImageIndex] || activeVariant?.image || product.image
   const ingredients = Array.isArray(product.ingredients) ? product.ingredients : []
   const nutrition = product.nutrition
     && typeof product.nutrition === 'object'
     && !Array.isArray(product.nutrition)
     ? product.nutrition
     : {}
-  const quantityInCart = selectedVariant ? cart[selectedVariant.id] || 0 : 0
+  const quantityInCart = activeVariant ? cart[activeVariant.id] || 0 : 0
   const similarProducts = menuProducts
     .filter((meal) => meal.id !== product.id)
     .sort((first, second) => (
@@ -156,13 +151,13 @@ function MealDetails() {
     .slice(0, 4)
 
   const addToCart = (event) => {
-    if (!selectedVariant?.isAvailable) return
+    if (!activeVariant?.isAvailable) return
     animateMealToCart(event.currentTarget)
     setCart((current) => ({
       ...current,
-      [selectedVariant.id]: (current[selectedVariant.id] || 0) + 1,
+      [activeVariant.id]: (current[activeVariant.id] || 0) + 1,
     }))
-    setCartProducts((current) => ({ ...current, [selectedVariant.id]: selectedVariant }))
+    setCartProducts((current) => ({ ...current, [activeVariant.id]: activeVariant }))
   }
 
   return (
@@ -209,8 +204,8 @@ function MealDetails() {
                 <span>Choose size or quantity</span>
                 <select
                   aria-label={`Choose a measurement for ${product.name}`}
-                  value={selectedVariant?.id || ''}
-                  onChange={(event) => setSelectedVariantId(event.target.value)}
+                  value={activeVariant?.id || ''}
+                  onChange={(event) => setSelectedVariant({ mealId, id: event.target.value })}
                 >
                   {variants.map((variant) => (
                     <option key={variant.id} value={variant.id} disabled={!variant.isAvailable}>
@@ -220,12 +215,12 @@ function MealDetails() {
                 </select>
               </label>
             )}
-            <p className={styles.price}>{formatPrice(selectedVariant?.price || 0)}</p>
+            <p className={styles.price}>{formatPrice(activeVariant?.price || 0)}</p>
             <button
               className={styles.addButton}
               type="button"
-              disabled={!selectedVariant?.isAvailable}
-              aria-label={`Add ${selectedVariant?.name || product.name} to cart`}
+              disabled={!activeVariant?.isAvailable}
+              aria-label={`Add ${activeVariant?.name || product.name} to cart`}
               onClick={addToCart}
             >
               <span aria-hidden="true">+</span>
