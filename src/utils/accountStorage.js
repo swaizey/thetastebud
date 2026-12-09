@@ -1,10 +1,7 @@
 import { initialProfile } from '../pages/Profile/profileData.js'
 
-const FAVORITES_KEY = 'tastebud-favorites'
 const ADDRESSES_KEY = 'tastebud-addresses'
 const PROFILE_KEY_PREFIX = 'tastebud-profile:'
-
-export const initialFavoriteIds = ['agoyin-special', 'fried-plantain', 'grilled-chicken']
 
 function readArray(key, fallback) {
   const value = window.localStorage.getItem(key)
@@ -16,14 +13,6 @@ function readArray(key, fallback) {
   }
 
   return parsedValue
-}
-
-export function readFavorites() {
-  return readArray(FAVORITES_KEY, initialFavoriteIds)
-}
-
-export function saveFavorites(favorites) {
-  window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites))
 }
 
 export function readProfile(userId) {

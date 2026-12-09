@@ -4,6 +4,7 @@ import MealImage from '../../components/MealImage.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import { menuProducts } from '../../data/menuProducts'
 import { readCart, saveCart } from '../../utils/orderStorage'
+import { apiRequest } from '../../utils/api.js'
 import { animateMealToCart } from '../../utils/mealCartAnimation.js'
 import styles from './MealDetails.module.css'
 
@@ -20,22 +21,106 @@ function formatPrice(price) {
   return `₦${price.toLocaleString('en-NG')}`
 }
 
+function formatVariantLabel(label) {
+  return label.replace(/\bL\b/g, 'Lt')
+}
+
+function mapApiMeal(item) {
+  const variants = Array.isArray(item.variants) ? item.variants : [item]
+  return {
+    id: item.id,
+    name: item.group_name || item.name,
+    description: item.description || '',
+    category: item.category || '',
+    image: item.image_url || null,
+    variants: variants.map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      description: variant.description || item.description || '',
+      category: item.category || '',
+      variantLabel: variant.variant_label || '',
+      price: Number(variant.price_minor || 0) / 100,
+      image: variant.image_url || item.image_url || null,
+      isAvailable: Number(variant.is_available) !== 0,
+    })),
+  }
+}
+
 function MealDetails() {
   const { mealId } = useParams()
-  const product = menuProducts.find((meal) => meal.id === mealId)
+  const fallbackProduct = menuProducts.find((meal) => meal.id === mealId)
+  const [remoteMeal, setRemoteMeal] = useState({ mealId: null, product: null, loading: true, error: '' })
+  const [selectedVariantId, setSelectedVariantId] = useState(mealId)
+  const [savedCart] = useState(() => readCart())
   const [cart, setCart] = useState(() =>
-    Object.fromEntries(readCart().map(({ id, quantity }) => [id, quantity])),
+    Object.fromEntries(savedCart.map(({ id, quantity }) => [id, quantity])),
+  )
+  const [cartProducts, setCartProducts] = useState(() =>
+    Object.fromEntries(savedCart.map((item) => [item.id, item])),
   )
   const [selectedPhoto, setSelectedPhoto] = useState({ mealId, index: 0 })
 
   useEffect(() => {
-    if (!product) return
+    let active = true
+    setRemoteMeal({ mealId, product: null, loading: true, error: '' })
+    apiRequest(`/menu/items/${encodeURIComponent(mealId)}`)
+      .then((response) => {
+        const product = mapApiMeal(response.data)
+        if (active) setRemoteMeal({ mealId, product, loading: false, error: '' })
+      })
+      .catch((error) => {
+        if (active) {
+          setRemoteMeal({
+            mealId,
+            product: null,
+            loading: false,
+            error: error.message || 'This meal could not be loaded.',
+          })
+        }
+      })
+    return () => { active = false }
+  }, [mealId])
 
-    const cartItems = menuProducts
-      .filter((meal) => cart[meal.id] > 0)
-      .map((meal) => ({ ...meal, quantity: cart[meal.id] }))
-    saveCart(cartItems)
-  }, [cart, product])
+  useEffect(() => {
+    setSelectedVariantId(mealId)
+    setSelectedPhoto({ mealId, index: 0 })
+  }, [mealId])
+
+  const product = (remoteMeal.mealId === mealId && remoteMeal.product) || fallbackProduct
+  const mealLoading = remoteMeal.mealId !== mealId || remoteMeal.loading
+  const variants = product?.variants || (product ? [{
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    variantLabel: '',
+    price: product.price,
+    image: product.image,
+    isAvailable: true,
+  }] : [])
+  const requestedVariant = variants.find((variant) => variant.id === selectedVariantId)
+  const selectedVariant = requestedVariant?.isAvailable
+    ? requestedVariant
+    : variants.find((variant) => variant.isAvailable) || requestedVariant || variants[0]
+
+  useEffect(() => {
+    const cartItems = Object.entries(cart)
+      .map(([id, quantity]) => cartProducts[id] ? { ...cartProducts[id], quantity } : null)
+      .filter(Boolean)
+    if (cartItems.length === Object.keys(cart).length) saveCart(cartItems)
+  }, [cart, cartProducts])
+
+  if (!product && mealLoading) {
+    return (
+      <main className={styles.page}>
+        <section className={styles.notFound} role="status">
+          <p className={styles.eyebrow}>The Taste Bud by Joy</p>
+          <h1>Loading meal…</h1>
+        </section>
+        <MobileQuickNav active="Orders" />
+      </main>
+    )
+  }
 
   if (!product) {
     return (
@@ -43,7 +128,7 @@ function MealDetails() {
         <section className={styles.notFound}>
           <p className={styles.eyebrow}>The Taste Bud by Joy</p>
           <h1>Meal not found</h1>
-          <p>We couldn’t find that meal in our menu.</p>
+          <p>{remoteMeal.error || 'We couldn’t find that meal in our menu.'}</p>
           <Link className={styles.backToMenu} to="/menu">Back to the menu</Link>
         </section>
         <MobileQuickNav active="Orders" />
@@ -53,16 +138,16 @@ function MealDetails() {
 
   const images = Array.isArray(product.images) && product.images.length > 0
     ? product.images
-    : [product.image]
+    : [selectedVariant?.image || product.image]
   const selectedImageIndex = selectedPhoto.mealId === mealId ? selectedPhoto.index : 0
-  const activeImage = images[selectedImageIndex] || product.image
+  const activeImage = images[selectedImageIndex] || selectedVariant?.image || product.image
   const ingredients = Array.isArray(product.ingredients) ? product.ingredients : []
   const nutrition = product.nutrition
     && typeof product.nutrition === 'object'
     && !Array.isArray(product.nutrition)
     ? product.nutrition
     : {}
-  const quantityInCart = cart[product.id] || 0
+  const quantityInCart = selectedVariant ? cart[selectedVariant.id] || 0 : 0
   const similarProducts = menuProducts
     .filter((meal) => meal.id !== product.id)
     .sort((first, second) => (
@@ -71,8 +156,13 @@ function MealDetails() {
     .slice(0, 4)
 
   const addToCart = (event) => {
+    if (!selectedVariant?.isAvailable) return
     animateMealToCart(event.currentTarget)
-    setCart((current) => ({ ...current, [product.id]: (current[product.id] || 0) + 1 }))
+    setCart((current) => ({
+      ...current,
+      [selectedVariant.id]: (current[selectedVariant.id] || 0) + 1,
+    }))
+    setCartProducts((current) => ({ ...current, [selectedVariant.id]: selectedVariant }))
   }
 
   return (
@@ -114,11 +204,28 @@ function MealDetails() {
             <p className={styles.category}>{product.category}</p>
             <h1 id="meal-title">{product.name}</h1>
             <p className={styles.description}>{product.description}</p>
-            <p className={styles.price}>{formatPrice(product.price)}</p>
+            {variants.some((variant) => variant.variantLabel) && (
+              <label className={styles.variantSelector}>
+                <span>Choose size or quantity</span>
+                <select
+                  aria-label={`Choose a measurement for ${product.name}`}
+                  value={selectedVariant?.id || ''}
+                  onChange={(event) => setSelectedVariantId(event.target.value)}
+                >
+                  {variants.map((variant) => (
+                    <option key={variant.id} value={variant.id} disabled={!variant.isAvailable}>
+                      {formatVariantLabel(variant.variantLabel)} — {formatPrice(variant.price)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <p className={styles.price}>{formatPrice(selectedVariant?.price || 0)}</p>
             <button
               className={styles.addButton}
               type="button"
-              aria-label={`Add ${product.name} to cart`}
+              disabled={!selectedVariant?.isAvailable}
+              aria-label={`Add ${selectedVariant?.name || product.name} to cart`}
               onClick={addToCart}
             >
               <span aria-hidden="true">+</span>

@@ -1,14 +1,18 @@
 import { Link } from 'react-router-dom'
 import MealImage from '../../components/MealImage.jsx'
-import { menuProducts } from '../../data/menuProducts.js'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import ProfilePageShell from './ProfilePageShell.jsx'
 import styles from './UserFavorites.module.css'
 import profileStyles from './Profile.module.css'
 
 function UserFavorites() {
-  const { favorites, removeFavorite } = useFavorites()
-  const favoriteProducts = menuProducts.filter((product) => favorites.includes(product.id))
+  const {
+    favoriteProducts,
+    loading,
+    saving,
+    error,
+    removeFavorite,
+  } = useFavorites()
 
   return (
     <ProfilePageShell
@@ -21,7 +25,11 @@ function UserFavorites() {
           <h2 id="favorites-title">My Favorites</h2>
           <Link className={profileStyles.viewAllButton} to="/menu">Browse Menu <span aria-hidden="true">→</span></Link>
         </div>
-        {favoriteProducts.length > 0 ? (
+        {loading ? (
+          <p role="status">Loading your favorite meals…</p>
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : favoriteProducts.length > 0 ? (
           <div className={styles.favoriteGrid}>
             {favoriteProducts.map((product) => (
               <article className={styles.favoriteCard} key={product.id}>
@@ -34,6 +42,7 @@ function UserFavorites() {
                     <strong>₦{product.price.toLocaleString('en-NG')}</strong>
                     <button
                       type="button"
+                      disabled={saving}
                       aria-label={`Remove ${product.name} from favorites`}
                       onClick={() => removeFavorite(product.id)}
                     >

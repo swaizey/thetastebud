@@ -177,6 +177,18 @@
   text-align: center;
 }
 
+.status,
+.error {
+  margin: 0;
+  padding: 2rem 1rem;
+  color: #705c51;
+  text-align: center;
+}
+
+.error {
+  color: #a22620;
+}
+
 .emptyState p {
   margin: 0;
 }

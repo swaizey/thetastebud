@@ -23,15 +23,55 @@ const categories = [
 function mapApiProduct(item) {
   return {
     id: item.id,
-    name: item.variant_label
-      ? `${item.group_name || item.name} - ${item.variant_label}`
-      : item.name,
+    name: item.name,
+    groupName: item.group_name || null,
+    variantLabel: item.variant_label || '',
+    variantOrder: Number(item.variant_order || 0),
+    isAvailable: Number(item.is_available) !== 0,
     description: item.description || '',
     category: item.category,
     categoryId: item.category_id,
     price: Number(item.price_minor || 0) / 100,
     image: item.image_url || null,
   }
+}
+
+function groupApiProducts(products) {
+  const groups = new Map()
+  for (const product of products) {
+    const key = `${product.categoryId}:${product.groupName || product.id}`
+    let group = groups.get(key)
+    if (!group) {
+      group = {
+        key,
+        id: product.id,
+        name: product.groupName || product.name,
+        description: product.description,
+        category: product.category,
+        image: product.image,
+        variants: [],
+      }
+      groups.set(key, group)
+    }
+    group.variants.push(product)
+  }
+  return [...groups.values()]
+}
+
+function groupFallbackProducts(products) {
+  return products.map((product) => ({
+    key: product.id,
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    image: product.image,
+    variants: [{ ...product, isAvailable: true, variantLabel: '' }],
+  }))
+}
+
+function formatVariantLabel(label) {
+  return label.replace(/\bL\b/g, 'Lt')
 }
 
 function CategoryIcon({ category }) {
@@ -65,6 +105,7 @@ function Menu() {
   const [apiCategories, setApiCategories] = useState([])
   const [categoryError, setCategoryError] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(true)
+  const [selectedVariants, setSelectedVariants] = useState({})
   const [search, setSearch] = useState(() => (
     typeof location.state?.search === 'string' ? location.state.search : ''
   ))
@@ -85,7 +126,14 @@ function Menu() {
   const pageSentinelRef = useRef(null)
   const pageRequestRef = useRef(0)
   const loadingMoreRef = useRef(false)
-  const { favorites, toggleFavorite } = useFavorites()
+  const {
+    favorites,
+    loading: favoritesLoading,
+    saving: favoritesSaving,
+    error: favoritesError,
+    isAuthenticated,
+    toggleFavorite,
+  } = useFavorites()
   const [savedCart] = useState(() => readCart())
   const [cart, setCart] = useState(() =>
     Object.fromEntries(savedCart.map(({ id, quantity }) => [id, quantity])),
@@ -148,13 +196,16 @@ function Menu() {
         if (!Array.isArray(response.data)) {
           throw new TypeError('Menu response must be an array.')
         }
+        if (typeof response.meta?.hasMore !== 'boolean' || !Number.isInteger(response.meta?.nextOffset)) {
+          throw new TypeError('Menu pagination response is invalid.')
+        }
         if (!active || pageRequestRef.current !== requestId) return
         const pageProducts = response.data.map(mapApiProduct)
         setMenuPage({
           queryKey,
           products: pageProducts,
-          offset: pageProducts.length,
-          hasMore: pageProducts.length === MENU_PAGE_SIZE,
+          offset: response.meta.nextOffset,
+          hasMore: response.meta.hasMore,
           mode: 'api',
           loadingMore: false,
           error: '',
@@ -199,9 +250,9 @@ function Menu() {
     ? fallbackPage.count
     : MENU_PAGE_SIZE
   const visibleProducts = usingApi
-    ? menuPage.products
+    ? groupApiProducts(menuPage.products)
     : usingFallback
-      ? fallbackProducts.slice(0, fallbackVisibleCount)
+      ? groupFallbackProducts(fallbackProducts.slice(0, fallbackVisibleCount))
       : []
   const hasMoreProducts = usingApi
     ? menuPage.hasMore
@@ -244,14 +295,17 @@ function Menu() {
       if (!Array.isArray(response.data)) {
         throw new TypeError('Menu response must be an array.')
       }
+      if (typeof response.meta?.hasMore !== 'boolean' || !Number.isInteger(response.meta?.nextOffset)) {
+        throw new TypeError('Menu pagination response is invalid.')
+      }
       if (pageRequestRef.current !== requestId) return
       const nextProducts = response.data.map(mapApiProduct)
       setMenuPage((current) => current.queryKey === queryKey
         ? {
           ...current,
           products: [...current.products, ...nextProducts],
-          offset: current.offset + nextProducts.length,
-          hasMore: nextProducts.length === MENU_PAGE_SIZE,
+          offset: response.meta.nextOffset,
+          hasMore: response.meta.hasMore,
           loadingMore: false,
           error: '',
         }
@@ -402,27 +456,39 @@ function Menu() {
               {cartCount} {cartCount === 1 ? 'item' : 'items'} added to your order
             </p>
           )}
+          {favoritesError && (
+            <p className={styles.loadError} role="status">
+              {!isAuthenticated
+                ? <>Please <Link to="/login">sign in</Link> to save favorites to your account.</>
+                : favoritesError}
+            </p>
+          )}
 
           {isLoadingProducts ? (
             <p className={styles.loadState} role="status">Loading meals…</p>
           ) : visibleProducts.length > 0 ? (
             <div className={styles.productGrid}>
-              {visibleProducts.map((product) => {
-                const isFavorite = favorites.includes(product.id)
-                const quantityInCart = cart[product.id] || 0
+              {visibleProducts.map((meal) => {
+                const selectedVariantId = selectedVariants[meal.key]
+                const selectedVariant = meal.variants.find((variant) => variant.id === selectedVariantId)
+                  || meal.variants.find((variant) => variant.isAvailable)
+                  || meal.variants[0]
+                const favoriteVariant = meal.variants[0]
+                const isFavorite = favorites.includes(favoriteVariant.id)
+                const quantityInCart = cart[selectedVariant.id] || 0
 
                 return (
-                  <article className={styles.productCard} key={product.id}>
+                  <article className={styles.productCard} key={meal.key}>
                     <div className={styles.productImageWrap}>
                       <Link
                         className={styles.productImageLink}
-                        to={`/menu/${product.id}`}
-                        aria-label={`View details for ${product.name}`}
+                        to={`/menu/${selectedVariant.id}`}
+                        aria-label={`View details for ${meal.name}`}
                       >
                         <MealImage
                           className={styles.productImage}
-                          src={product.image}
-                          alt={product.name}
+                          src={meal.image}
+                          alt={meal.name}
                           loading="lazy"
                           data-meal-image=""
                         />
@@ -430,9 +496,10 @@ function Menu() {
                       <button
                         className={`${styles.favoriteButton} ${isFavorite ? styles.favoriteActive : ''}`}
                         type="button"
-                        aria-label={`${isFavorite ? 'Remove' : 'Add'} ${product.name} ${isFavorite ? 'from' : 'to'} favorites`}
+                        disabled={favoritesLoading || favoritesSaving}
+                        aria-label={`${isFavorite ? 'Remove' : 'Add'} ${meal.name} ${isFavorite ? 'from' : 'to'} favorites`}
                         aria-pressed={isFavorite}
-                        onClick={() => toggleFavorite(product.id)}
+                        onClick={() => toggleFavorite({ ...favoriteVariant, name: meal.name })}
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M20.8 8.7c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11a4.7 4.7 0 0 1 8.8-2.2 4.7 4.7 0 0 1 8.8 2.2z" />
@@ -441,22 +508,42 @@ function Menu() {
                     </div>
                     <div className={styles.productDetails}>
                       <h3>
-                        <Link className={styles.productNameLink} to={`/menu/${product.id}`}>
-                          {product.name}
+                        <Link className={styles.productNameLink} to={`/menu/${selectedVariant.id}`}>
+                          {meal.name}
                         </Link>
                       </h3>
                       <strong className={styles.productPrice}>
-                        ₦{product.price.toLocaleString('en-NG')}
+                        ₦{selectedVariant.price.toLocaleString('en-NG')}
                       </strong>
-                      <p>{product.description}</p>
+                      <p>{meal.description}</p>
+                      {meal.variants.some((variant) => variant.variantLabel) && (
+                        <label className={styles.variantSelector}>
+                          <span>Choose size</span>
+                          <select
+                            aria-label={`Choose a measurement for ${meal.name}`}
+                            value={selectedVariant.id}
+                            onChange={(event) => setSelectedVariants((current) => ({
+                              ...current,
+                              [meal.key]: event.target.value,
+                            }))}
+                          >
+                            {meal.variants.map((variant) => (
+                              <option key={variant.id} value={variant.id} disabled={!variant.isAvailable}>
+                                {formatVariantLabel(variant.variantLabel)} — ₦{variant.price.toLocaleString('en-NG')}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                       <div className={styles.productFooter}>
                         <button
                           className={styles.addButton}
                           type="button"
-                          aria-label={`Add ${product.name} to cart${quantityInCart > 0 ? `; ${quantityInCart} already added` : ''}`}
+                          disabled={!selectedVariant.isAvailable}
+                          aria-label={`Add ${selectedVariant.name} to cart${quantityInCart > 0 ? `; ${quantityInCart} already added` : ''}`}
                           onClick={(event) => {
                             animateMealToCart(event.currentTarget)
-                            addToCart(product)
+                            addToCart(selectedVariant)
                           }}
                         >
                           <span className={styles.addButtonPlus} aria-hidden="true">+</span>

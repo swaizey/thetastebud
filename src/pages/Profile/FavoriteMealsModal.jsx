@@ -2,12 +2,10 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import MealImage from '../../components/MealImage.jsx'
-import { menuProducts } from '../../data/menuProducts.js'
 import styles from './FavoriteMealsModal.module.css'
 
-function FavoriteMealsModal({ favorites, onRemove, onClose }) {
+function FavoriteMealsModal({ favoriteProducts, loading, saving, error, onRemove, onClose }) {
   const dialogRef = useRef(null)
-  const favoriteProducts = menuProducts.filter((product) => favorites.includes(product.id))
 
   useEffect(() => {
     const previousFocus = document.activeElement
@@ -81,7 +79,11 @@ function FavoriteMealsModal({ favorites, onRemove, onClose }) {
           </button>
         </header>
 
-        {favoriteProducts.length > 0 ? (
+        {loading ? (
+          <p className={styles.status} role="status">Loading your favorite meals…</p>
+        ) : error ? (
+          <p className={styles.error} role="alert">{error}</p>
+        ) : favoriteProducts.length > 0 ? (
           <ul className={styles.list}>
             {favoriteProducts.map((product) => (
               <li className={styles.favorite} key={product.id}>
@@ -95,6 +97,7 @@ function FavoriteMealsModal({ favorites, onRemove, onClose }) {
                 <button
                   className={styles.removeButton}
                   type="button"
+                  disabled={saving}
                   aria-label={`Remove ${product.name} from favorites`}
                   onClick={() => onRemove(product.id)}
                 >
@@ -111,7 +114,7 @@ function FavoriteMealsModal({ favorites, onRemove, onClose }) {
         )}
 
         <footer className={styles.footer}>
-          <span>{favoriteProducts.length} {favoriteProducts.length === 1 ? 'favorite' : 'favorites'}</span>
+          <span>{loading ? 'Loading…' : `${favoriteProducts.length} ${favoriteProducts.length === 1 ? 'favorite' : 'favorites'}`}</span>
           <Link to="/menu" onClick={onClose}>Browse menu <span aria-hidden="true">→</span></Link>
         </footer>
       </section>

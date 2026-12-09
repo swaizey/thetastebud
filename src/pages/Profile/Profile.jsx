@@ -83,7 +83,14 @@ function statusLabel(status) {
 }
 
 function CustomerProfile() {
-  const { favorites, removeFavorite } = useFavorites()
+  const {
+    favorites,
+    favoriteProducts,
+    loading: favoritesLoading,
+    saving: favoritesSaving,
+    error: favoritesError,
+    removeFavorite,
+  } = useFavorites()
   const { profile } = useAccountProfile()
   const { logout } = useAuth()
   const navigate = useNavigate()
@@ -372,7 +379,10 @@ function CustomerProfile() {
       <MobileQuickNav active="Profile" />
       {favoritesOpen && (
         <FavoriteMealsModal
-          favorites={favorites}
+          favoriteProducts={favoriteProducts}
+          loading={favoritesLoading}
+          saving={favoritesSaving}
+          error={favoritesError}
           onRemove={removeFavorite}
           onClose={closeFavorites}
         />
