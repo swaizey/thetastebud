@@ -403,7 +403,9 @@ function Chat({ isAdmin = false }) {
             {isLoadingOlder ? 'Loading older messages…' : 'Scroll up to load older messages'}
           </p>
         )}
-        <p className={styles.threadNotice}>Messages are shown in this conversation.</p>
+        <p className={styles.threadNotice} role="status">
+          {conversation.messages.length ? 'Messages are shown in this conversation.' : 'No messages yet'}
+        </p>
         {conversation.messages.map((message) => {
           const ownMessage = message.sender === (isAdmin ? 'admin' : 'user')
           return (
