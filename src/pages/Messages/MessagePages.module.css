@@ -135,6 +135,19 @@
   white-space: nowrap;
 }
 
+.conversationIdentity {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+  color: #71595b;
+  font-size: 0.67rem;
+}
+
+.conversationIdentity > span {
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
 .conversationPreview {
   overflow: hidden;
   text-overflow: ellipsis;

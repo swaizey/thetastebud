@@ -10,6 +10,7 @@ const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'))
 const AdminLogin = lazy(() => import('./pages/Admin/AdminLogin.jsx'))
 const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboard.jsx'))
 const AdminMenu = lazy(() => import('./pages/Admin/AdminMenu.jsx'))
+const AdminHomeSlides = lazy(() => import('./pages/Admin/AdminHomeSlides.jsx'))
 const AdminOrders = lazy(() => import('./pages/Admin/AdminOrders.jsx'))
 const AdminOrderDetails = lazy(() => import('./pages/Admin/AdminOrderDetails.jsx'))
 const AdminSales = lazy(() => import('./pages/Admin/AdminSales.jsx'))
@@ -130,6 +131,7 @@ function App() {
             <Route path="messages" element={<Inbox isAdmin />} />
             <Route path="messages/:conversationId" element={<Chat isAdmin />} />
             <Route path="menu" element={<AdminMenu />} />
+            <Route path="home-slides" element={<AdminHomeSlides />} />
             <Route path="sales" element={<AdminSales />} />
           </Route>
           <Route path="/" element={<Menu />} />

@@ -163,7 +163,7 @@ function Chat({ isAdmin = false }) {
 
       conversationRef.current = mergedConversation
       setConversation(mergedConversation)
-      if (mergedConversation) {
+      if (mergedConversation?.messages.length) {
         await apiRequest(`/conversations/${conversationId}/read`, { method: 'PATCH' })
       }
       setError('')
@@ -190,7 +190,7 @@ function Chat({ isAdmin = false }) {
         if (!active) return
         conversationRef.current = loadedConversation
         setConversation(loadedConversation)
-        if (loadedConversation) {
+        if (loadedConversation?.messages.length) {
           try {
             await apiRequest(`/conversations/${conversationId}/read`, { method: 'PATCH' })
           } catch (readError) {

@@ -16,7 +16,16 @@ function NotificationIcon() {
   )
 }
 
-function NotificationBell({ admin = false, home = false, menu = false, profile = false, cart = false, messages = false, inline = false }) {
+function NotificationBell({
+  admin = false,
+  home = false,
+  menu = false,
+  profile = false,
+  cart = false,
+  messages = false,
+  inline = false,
+  navRelative = false,
+}) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const {
@@ -158,7 +167,7 @@ function NotificationBell({ admin = false, home = false, menu = false, profile =
   }
 
   return (
-    <div className={`${styles.root} ${admin ? styles.admin : ''} ${home ? styles.home : ''} ${menu ? styles.menu : ''} ${profile ? styles.profile : ''} ${cart ? styles.cart : ''} ${messages ? styles.messages : ''} ${inline ? styles.inline : ''}`} ref={rootRef}>
+    <div className={`${styles.root} ${admin ? styles.admin : ''} ${home ? styles.home : ''} ${menu ? styles.menu : ''} ${profile ? styles.profile : ''} ${cart ? styles.cart : ''} ${messages ? styles.messages : ''} ${inline ? styles.inline : ''} ${navRelative ? styles.navRelative : ''}`} ref={rootRef}>
       <button
         className={`${styles.trigger} ${currentUnreadCount > 0 ? styles.hasUnread : ''}`}
         type="button"

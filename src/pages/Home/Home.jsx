@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import styles from './Home.module.css'
 import MealImage from '../../components/MealImage.jsx'
 import MobileQuickNav from '../../components/MobileQuickNav.jsx'
@@ -16,6 +16,7 @@ import heroVideo from '../../assets/home-hero.mp4'
 import plainPasta from '../../assets/plainpasta.png'
 import customerThree from '../../assets/story-ken.jpg'
 import { menuProducts } from '../../data/menuProducts.js'
+import { apiRequest } from '../../utils/api'
 import { readCart, saveCart } from '../../utils/orderStorage.js'
 
 const menuCategories = [
@@ -57,10 +58,70 @@ const mobileMenuProducts = ['grilled-fish', 'pasta-special']
   .map((id) => menuProducts.find((product) => product.id === id))
   .filter(Boolean)
 
+function SliderControls({ slides, activeIndex, onSelect, onPrevious, onNext, className }) {
+  if (slides.length < 2) return null
+
+  return (
+    <div className={`${styles.sliderControls} ${className}`} role="group" aria-label="Featured dish slides">
+      <button type="button" aria-label="Previous featured dish" onClick={onPrevious}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <div className={styles.sliderDots}>
+        {slides.map((slide, index) => (
+          <button
+            type="button"
+            key={slide.id}
+            aria-label={`Show slide ${index + 1}: ${slide.title}`}
+            aria-pressed={index === activeIndex}
+            className={index === activeIndex ? styles.activeSliderDot : ''}
+            onClick={() => onSelect(index)}
+          />
+        ))}
+      </div>
+      <button type="button" aria-label="Next featured dish" onClick={onNext}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+    </div>
+  )
+}
+
 function Home() {
   const navigate = useNavigate()
   const [mobileSearch, setMobileSearch] = useState('')
   const [cartNotice, setCartNotice] = useState('')
+  const [homeSlides, setHomeSlides] = useState([])
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0)
+  const [homeSlidesError, setHomeSlidesError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/home/hero-slides')
+      .then((response) => {
+        if (active) setHomeSlides(response.data)
+      })
+      .catch((error) => {
+        if (active) setHomeSlidesError(error.message || 'Featured dishes could not be loaded.')
+      })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (homeSlides.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    const timer = window.setInterval(() => {
+      setActiveSlideIndex((index) => (index + 1) % homeSlides.length)
+    }, 6000)
+    return () => window.clearInterval(timer)
+  }, [homeSlides.length])
+
+  const activeSlide = homeSlides[activeSlideIndex] || null
+  const showSlide = (index) => setActiveSlideIndex(index)
+  const previousSlide = () => setActiveSlideIndex((index) => (
+    (index - 1 + homeSlides.length) % homeSlides.length
+  ))
+  const nextSlide = () => setActiveSlideIndex((index) => (index + 1) % homeSlides.length)
+  const featuredPrice = activeSlide
+    ? activeSlide.price_minor == null ? null : Number(activeSlide.price_minor) / 100
+    : featuredProduct.price
 
   const searchMenu = (event) => {
     event.preventDefault()
@@ -96,24 +157,49 @@ function Home() {
       </div>
 
       <section className={styles.mobileFeatured} aria-label="Featured dish">
-        <MealImage className={styles.mobileFeaturedImage} src={featuredProduct.image} alt="" fetchPriority="high" />
+        <MealImage
+          key={activeSlide?.id || featuredProduct.id}
+          className={`${styles.mobileFeaturedImage} ${activeSlide ? styles.slideImage : ''}`}
+          src={activeSlide?.image_url || featuredProduct.image}
+          alt=""
+          fetchPriority="high"
+        />
         <span className={styles.popularBadge}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5c.5 4-3 4.5-2 7.5-1.6-.7-2.2-2-2-3.5C6 9 5 12 5 14.5a7 7 0 0 0 14 0c0-4-2.5-8.8-5.5-12Z" /></svg>
-          Popular
+          {activeSlide ? 'Featured' : 'Popular'}
         </span>
+        {homeSlides.length > 1 && (
+          <SliderControls
+            slides={homeSlides}
+            activeIndex={activeSlideIndex}
+            onSelect={showSlide}
+            onPrevious={previousSlide}
+            onNext={nextSlide}
+            className={styles.mobileSliderControls}
+          />
+        )}
         <div className={styles.mobileFeaturedText}>
-          <h1>{featuredProduct.name}</h1>
-          <strong>₦{featuredProduct.price.toLocaleString('en-NG')}</strong>
+          <h1>{activeSlide?.title || featuredProduct.name}</h1>
+          {featuredPrice != null && <strong>₦{featuredPrice.toLocaleString('en-NG')}</strong>}
         </div>
-        <button
-          className={styles.mobileAddButton}
-          type="button"
-          aria-label={`Add ${featuredProduct.name} to cart`}
-          onClick={() => addToCart(featuredProduct)}
-        >
-          <span aria-hidden="true">+</span>
-        </button>
+        {activeSlide ? (
+          <Link className={styles.mobileAddButton} to={activeSlide.link_path} aria-label={`View ${activeSlide.title}`}>
+            <span aria-hidden="true">→</span>
+          </Link>
+        ) : (
+          <button
+            className={styles.mobileAddButton}
+            type="button"
+            aria-label={`Add ${featuredProduct.name} to cart`}
+            onClick={() => addToCart(featuredProduct)}
+          >
+            <span aria-hidden="true">+</span>
+          </button>
+        )}
       </section>
+      {homeSlidesError && (
+        <p className={styles.mobileSlideLoadNotice} role="status">Featured dishes are temporarily unavailable.</p>
+      )}
 
       <p className={styles.screenReaderOnly} role="status" aria-live="polite">{cartNotice}</p>
 
@@ -157,38 +243,73 @@ function Home() {
       <MobileQuickNav active="Home" />
 
       <section className={styles.hero} aria-labelledby="hero-title">
-        <video
-          className={styles.backgroundVideo}
-          src={heroVideo}
-          autoPlay
-          muted
-          loop
-          playsInline
-          aria-hidden="true"
-        />
+        {activeSlide ? (
+          <MealImage
+            key={activeSlide.id}
+            className={`${styles.heroSlideImage} ${styles.slideImage}`}
+            src={activeSlide.image_url}
+            alt=""
+            fetchPriority="high"
+          />
+        ) : (
+          <video
+            className={styles.backgroundVideo}
+            src={heroVideo}
+            autoPlay
+            muted
+            loop
+            playsInline
+            aria-hidden="true"
+          />
+        )}
         <div className={styles.overlay} />
 
         <div className={styles.heroContent}>
-          <p className={styles.eyebrow}>Catering · Food delivery · More</p>
+          <p className={styles.eyebrow}>{activeSlide ? 'Featured dish · Made with Joy' : 'Catering · Food delivery · More'}</p>
           <h1 id="hero-title">
-            Good Food.
-            <br />
-            <span>Beautiful Moments.</span>
+            {activeSlide ? (
+              <>
+                {activeSlide.title}
+                <br />
+                <span>Made with Joy.</span>
+              </>
+            ) : (
+              <>
+                Good Food.
+                <br />
+                <span>Beautiful Moments.</span>
+              </>
+            )}
           </h1>
           <p className={styles.description}>
-            From delicious meals to unforgettable celebrations, The Taste Bud by Joy brings you
-            the best in taste, quality, and service.
+            {activeSlide?.description
+              || (activeSlide
+                ? 'Discover a featured dish from The Taste Bud by Joy, prepared with care and full of flavour.'
+                : 'From delicious meals to unforgettable celebrations, The Taste Bud by Joy brings you the best in taste, quality, and service.')}
           </p>
           <div className={styles.actions}>
-            <Link className={styles.primaryAction} to="/order">
-              Order Food Now <span aria-hidden="true">→</span>
+            <Link className={styles.primaryAction} to={activeSlide?.link_path || '/order'}>
+              {activeSlide ? 'View Dish' : 'Order Food Now'} <span aria-hidden="true">→</span>
             </Link>
             <Link className={styles.secondaryAction} to="/catering">
               Book Catering
             </Link>
           </div>
+          {homeSlidesError && (
+            <p className={styles.slideLoadNotice} role="status">Featured dishes are temporarily unavailable.</p>
+          )}
         </div>
 
+        {homeSlides.length > 1 && (
+          <SliderControls
+            slides={homeSlides}
+            activeIndex={activeSlideIndex}
+            onSelect={showSlide}
+            onPrevious={previousSlide}
+            onNext={nextSlide}
+            className={styles.heroSliderControls}
+          />
+        )}
         <p className={styles.signature} aria-hidden="true">
           Taste the
           <br />

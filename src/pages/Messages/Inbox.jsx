@@ -140,9 +140,14 @@ function Inbox({ isAdmin = false }) {
                       {formatDateTime(conversation.updatedAt)}
                     </time>
                   </span>
-                  <span className={styles.conversationSubline}>
-                    {isAdmin ? `${conversation.name} · ${conversation.email}` : 'The Taste Bud Support'}
-                  </span>
+                  {isAdmin ? (
+                    <span className={styles.conversationIdentity}>
+                      <span>{conversation.name}</span>
+                      <span>{conversation.email}</span>
+                    </span>
+                  ) : (
+                    <span className={styles.conversationSubline}>The Taste Bud Support</span>
+                  )}
                   <span className={styles.conversationPreview}>
                     {conversation.lastMessage}
                   </span>

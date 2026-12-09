@@ -260,16 +260,17 @@ function Nav() {
         aria-label="Dismiss navigation overlay"
         onClick={() => setMenuOpen(false)}
       />
+      {(!isOrderPage || !isMobileView) && (
+        <NotificationBell
+          home={isHomePage}
+          menu={isMenuPage}
+          profile={isProfilePage}
+          cart={isOrderPage}
+          messages={isMessagesPage}
+          navRelative
+        />
+      )}
     </header>
-    {(!isOrderPage || !isMobileView) && (
-      <NotificationBell
-        home={isHomePage}
-        menu={isMenuPage}
-        profile={isProfilePage}
-        cart={isOrderPage}
-        messages={isMessagesPage}
-      />
-    )}
     </>
   )
 }

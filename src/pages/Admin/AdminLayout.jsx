@@ -12,6 +12,7 @@ const navigation = [
   { label: 'Orders', icon: 'cart', to: '/admin/orders' },
   { label: 'Inbox', icon: 'inbox', to: '/admin/messages' },
   { label: 'Menu', icon: 'menu', to: '/admin/menu' },
+  { label: 'Home Slider', icon: 'slides', to: '/admin/home-slides' },
   { label: 'Sales', icon: 'sales', to: '/admin/sales' },
   { label: 'Settings', icon: 'settings', to: '/admin#admin-account' },
 ]
@@ -23,6 +24,7 @@ function AdminIcon({ name }) {
     users: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 4.5V20" /></>,
     cart: <><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 8H6" /><circle cx="10" cy="21" r="1" /><circle cx="18" cy="21" r="1" /></>,
     menu: <><path d="M3 11h18l-2 9H5zM5 11l2-7h10l2 7M8 15h.01M12 15h.01M16 15h.01" /></>,
+    slides: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m8 15 3-3 2 2 2-3 3 4M8 8h.01" /></>,
     sales: <><path d="M4 20V11h4v9M10 20V5h4v15M16 20V8h4v12" /></>,
     inbox: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 13h5l2 3h4l2-3h5M7 8h10" /></>,
     settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z" /></>,
@@ -54,6 +56,7 @@ function AdminLayout() {
   const isUsersPage = pathname === '/admin/users' || isUserProfilePage
   const isOrdersPage = pathname === '/admin/orders' || isOrderDetailsPage
   const isMenuPage = pathname === '/admin/menu'
+  const isHomeSlidesPage = pathname === '/admin/home-slides'
   const isSalesPage = pathname === '/admin/sales'
   const logoutFromAdmin = async () => {
     await logout()
@@ -75,6 +78,8 @@ function AdminLayout() {
       ? 'Orders Management'
       : isMenuPage
         ? 'Menu Management'
+        : isHomeSlidesPage
+          ? 'Home Slider'
         : isSalesPage
           ? 'Sales Overview'
           : 'Admin Dashboard'
@@ -92,6 +97,8 @@ function AdminLayout() {
       ? 'Track and manage all customer orders'
       : isMenuPage
         ? 'Manage your menu items and details'
+        : isHomeSlidesPage
+          ? 'Manage dishes featured on the desktop and mobile home page'
         : isSalesPage
           ? 'Track your business performance'
         : 'Here is your business at a glance.'
@@ -129,7 +136,9 @@ function AdminLayout() {
                   ? isAdminMessagePage
                   : label === 'Menu'
                     ? isMenuPage
-                    : label === 'Sales' && isSalesPage
+                    : label === 'Home Slider'
+                      ? isHomeSlidesPage
+                      : label === 'Sales' && isSalesPage
             return (
               <Link
                 className={`${styles.navItem} ${isActive ? styles.navActive : ''}`}

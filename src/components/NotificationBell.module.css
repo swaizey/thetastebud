@@ -20,6 +20,14 @@
   z-index: auto;
 }
 
+.navRelative {
+  position: absolute;
+  top: 50%;
+  right: max(1.5rem, calc((100% - 1360px) / 2));
+  z-index: 45;
+  transform: translateY(-50%);
+}
+
 .trigger {
   position: relative;
   z-index: 2;
@@ -358,8 +366,18 @@
     z-index: 30;
   }
 
+  .navRelative {
+    top: 50%;
+    right: 4.7rem;
+  }
+
   .messages {
     top: 1.45rem;
+    right: 1.15rem;
+  }
+
+  .navRelative.messages {
+    top: 50%;
     right: 1.15rem;
   }
 
@@ -376,6 +394,11 @@
   .home {
     top: clamp(60px, calc(4vw + 44px), 75px);
     right: 7.3rem;
+  }
+
+  .navRelative.home {
+    top: 50%;
+    right: 5.2rem;
   }
 
   .home .trigger {
