@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AccountSidebar from './AccountSidebar.jsx'
 import heroFood from '../../assets/partyjollof.png'
@@ -11,6 +11,7 @@ import MobileQuickNav from '../../components/MobileQuickNav.jsx'
 import { apiRequest } from '../../utils/api.js'
 import styles from './Profile.module.css'
 import { formatDateTime } from '../../utils/dateTime.js'
+import FavoriteMealsModal from './FavoriteMealsModal.jsx'
 
 const ordersPerPage = 100
 
@@ -82,7 +83,7 @@ function statusLabel(status) {
 }
 
 function CustomerProfile() {
-  const { favorites } = useFavorites()
+  const { favorites, removeFavorite } = useFavorites()
   const { profile } = useAccountProfile()
   const { logout } = useAuth()
   const navigate = useNavigate()
@@ -100,6 +101,8 @@ function CustomerProfile() {
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState('')
   const [mobileNotificationsOpen, setMobileNotificationsOpen] = useState(false)
+  const [favoritesOpen, setFavoritesOpen] = useState(false)
+  const closeFavorites = useCallback(() => setFavoritesOpen(false), [])
 
   useEffect(() => {
     let active = true
@@ -150,7 +153,11 @@ function CustomerProfile() {
       </section>
 
       <div className={styles.dashboard}>
-        <AccountSidebar profile={profile} active="profile" />
+        <AccountSidebar
+          profile={profile}
+          active="profile"
+          onFavoritesClick={() => setFavoritesOpen(true)}
+        />
 
         <div className={styles.mainColumn}>
           <section className={styles.informationCard} id="profile-information" aria-labelledby="profile-information-title">
@@ -207,10 +214,15 @@ function CustomerProfile() {
               <span className={`${styles.metricIcon} ${styles.orange}`}><ProfileIcon name="cart" /></span>
               <strong>{dataLoading ? '…' : dataError ? '—' : orderCount}</strong><span>Total Orders</span>
             </article>
-            <article className={styles.metricCard}>
+            <button
+              className={`${styles.metricCard} ${styles.favoriteMetric}`}
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setFavoritesOpen(true)}
+            >
               <span className={`${styles.metricIcon} ${styles.pink}`}><ProfileIcon name="heart" /></span>
               <strong>{favorites.length}</strong><span>Favorite Items</span>
-            </article>
+            </button>
             <article className={styles.metricCard}>
               <span className={`${styles.metricIcon} ${styles.orange}`}><ProfileIcon name="wallet" /></span>
               <strong>{dataLoading ? '…' : dataError ? '—' : formatAmount(totalSpent)}</strong><span>Total Spent</span>
@@ -282,11 +294,16 @@ function CustomerProfile() {
             <strong>{dataLoading ? '…' : dataError ? '—' : formatAmount(totalSpent)}</strong>
             <span>Total Spent</span>
           </article>
-          <article className={styles.mobileMetric}>
+          <button
+            className={`${styles.mobileMetric} ${styles.mobileFavoriteMetric}`}
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setFavoritesOpen(true)}
+          >
             <span className={styles.mobileMetricIcon}><ProfileIcon name="heart" /></span>
             <strong>{favorites.length}</strong>
             <span>Favorites</span>
-          </article>
+          </button>
         </section>
         {dataError && <p className={styles.mobileDataError} role="alert">{dataError}</p>}
 
@@ -353,6 +370,13 @@ function CustomerProfile() {
         </button>
       </div>
       <MobileQuickNav active="Profile" />
+      {favoritesOpen && (
+        <FavoriteMealsModal
+          favorites={favorites}
+          onRemove={removeFavorite}
+          onClose={closeFavorites}
+        />
+      )}
     </main>
   )
 }

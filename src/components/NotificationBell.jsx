@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import logo from '../assets/logo.png'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -79,11 +80,18 @@ function NotificationBell({
     if (!open) return undefined
     const previousFocus = document.activeElement
     const previousOverflow = document.body.style.overflow
+    const previousPaddingRight = document.body.style.paddingRight
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `calc(${window.getComputedStyle(document.body).paddingRight} + ${scrollbarWidth}px)`
+    }
     panelRef.current?.focus()
     document.body.style.overflow = 'hidden'
 
     const handlePointerDown = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false)
+      if (!rootRef.current?.contains(event.target) && !panelRef.current?.contains(event.target)) {
+        setOpen(false)
+      }
     }
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
@@ -116,6 +124,7 @@ function NotificationBell({
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = previousOverflow
+      document.body.style.paddingRight = previousPaddingRight
       if (previousFocus instanceof HTMLElement) previousFocus.focus()
     }
   }, [open])
@@ -166,119 +175,124 @@ function NotificationBell({
     navigate(admin ? '/admin/orders' : '/profile')
   }
 
-  return (
-    <div className={`${styles.root} ${admin ? styles.admin : ''} ${home ? styles.home : ''} ${menu ? styles.menu : ''} ${profile ? styles.profile : ''} ${cart ? styles.cart : ''} ${messages ? styles.messages : ''} ${inline ? styles.inline : ''} ${navRelative ? styles.navRelative : ''}`} ref={rootRef}>
+  const notificationPanel = open && createPortal(
+    <div className={styles.overlay}>
       <button
-        className={`${styles.trigger} ${currentUnreadCount > 0 ? styles.hasUnread : ''}`}
+        className={styles.backdrop}
         type="button"
-        aria-label={`Notifications${currentUnreadCount ? `, ${currentUnreadCount} unread` : ''}`}
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => setOpen((current) => !current)}
+        aria-label="Close notifications"
+        onClick={() => setOpen(false)}
+      />
+      <section
+        className={styles.panel}
+        id={menuId}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Notifications"
+        tabIndex={-1}
       >
-        <NotificationIcon />
-        {currentUnreadCount > 0 && (
-          <span className={styles.count} aria-hidden="true">{currentUnreadCount > 9 ? '9+' : currentUnreadCount}</span>
-        )}
-      </button>
-      {open && (
-        <>
-        <button
-          className={styles.backdrop}
-          type="button"
-          aria-label="Close notifications"
-          onClick={() => setOpen(false)}
-        />
-        <section
-          className={styles.panel}
-          id={menuId}
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Notifications"
-          tabIndex={-1}
-        >
-          <header className={styles.panelHeader}>
-            <div>
-              <h2>Notifications</h2>
-              <p>{admin ? 'Admin alerts are always available here.' : 'Updates from your account and orders.'}</p>
-            </div>
-            {currentUnreadCount > 0 && (
-              <button className={styles.markAll} type="button" onClick={markAllRead}>Mark all read</button>
-            )}
-          </header>
-          <div className={styles.pushSettings}>
-            <div>
-              <strong>Browser notifications</strong>
-              <p>{admin
-                ? 'Receive new order alerts on this device. Admin in-app alerts cannot be disabled.'
-                : 'Receive order updates on this device, even when the site is closed.'}</p>
-            </div>
-            {admin && pushSubscribed ? (
-              <span className={styles.pushEnabled}>Enabled</span>
-            ) : (
-              <button
-                className={styles.pushToggle}
-                type="button"
-                disabled={!pushSupported || pushBusy || pushLoading}
-                aria-pressed={pushSubscribed}
-                onClick={togglePushNotifications}
-              >
-                {pushBusy
-                  ? 'Updating…'
-                  : pushLoading
-                    ? 'Checking…'
-                    : pushSubscribed
-                      ? 'Disable'
-                      : 'Enable'}
-              </button>
-            )}
+        <header className={styles.panelHeader}>
+          <div>
+            <h2>Notifications</h2>
+            <p>{admin ? 'Admin alerts are always available here.' : 'Updates from your account and orders.'}</p>
           </div>
-          {!pushSupported && <p className={styles.pushMessage} role="status">Browser notifications are not supported here.</p>}
-          {pushMessage && <p className={styles.pushMessage} role="status">{pushMessage}</p>}
-          {error && <p className={styles.error} role="status">{error}</p>}
-          {unreadNotifications.length === 0 && !error ? (
-            <p className={styles.empty}>You’re all caught up.</p>
-          ) : (
-            <ul className={styles.list}>
-              {unreadNotifications.map((item) => (
-                <li key={item.id}>
-                  <button
-                    className={`${styles.item} ${item.read_at ? '' : styles.unread}`}
-                    type="button"
-                    onClick={() => openNotification(item)}
-                  >
-                    <span className={styles.brandLine}>
-                      <img src={logo} alt="" />
-                      <strong>The Taste Bud by Joy</strong>
-                      {!item.read_at && <span className={styles.unreadDot} aria-label="Unread" />}
-                    </span>
-                    <span className={styles.title}>{item.title}</span>
-                    <span className={styles.body}>{item.body}</span>
-                    {admin && item.actor_name && (
-                      <span className={styles.actor}>
-                        <span className={styles.role}>{item.actor_role || 'customer'}</span>
-                        <strong>{item.actor_name}</strong>
-                        <span>{item.actor_email}</span>
-                        {item.actor_order_number && <span>Order {item.actor_order_number}</span>}
-                        {item.actor_ip_hash && <small>IP fingerprint: {item.actor_ip_hash.slice(0, 12)}</small>}
-                      </span>
-                    )}
-                    <time dateTime={item.created_at}>
-                      {formatDateTime(item.created_at)}
-                    </time>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {currentUnreadCount > 0 && (
+            <button className={styles.markAll} type="button" onClick={markAllRead}>Mark all read</button>
           )}
-          <Link className={styles.viewAll} to="/notifications" onClick={() => setOpen(false)}>
-            View all notifications
-          </Link>
-        </section>
-        </>
-      )}
-    </div>
+        </header>
+        <div className={styles.pushSettings}>
+          <div>
+            <strong>Browser notifications</strong>
+            <p>{admin
+              ? 'Receive new order alerts on this device. Admin in-app alerts cannot be disabled.'
+              : 'Receive order updates on this device, even when the site is closed.'}</p>
+          </div>
+          {admin && pushSubscribed ? (
+            <span className={styles.pushEnabled}>Enabled</span>
+          ) : (
+            <button
+              className={styles.pushToggle}
+              type="button"
+              disabled={!pushSupported || pushBusy || pushLoading}
+              aria-pressed={pushSubscribed}
+              onClick={togglePushNotifications}
+            >
+              {pushBusy
+                ? 'Updating…'
+                : pushLoading
+                  ? 'Checking…'
+                  : pushSubscribed
+                    ? 'Disable'
+                    : 'Enable'}
+            </button>
+          )}
+        </div>
+        {!pushSupported && <p className={styles.pushMessage} role="status">Browser notifications are not supported here.</p>}
+        {pushMessage && <p className={styles.pushMessage} role="status">{pushMessage}</p>}
+        {error && <p className={styles.error} role="status">{error}</p>}
+        {unreadNotifications.length === 0 && !error ? (
+          <p className={styles.empty}>You’re all caught up.</p>
+        ) : (
+          <ul className={styles.list}>
+            {unreadNotifications.map((item) => (
+              <li key={item.id}>
+                <button
+                  className={`${styles.item} ${item.read_at ? '' : styles.unread}`}
+                  type="button"
+                  onClick={() => openNotification(item)}
+                >
+                  <span className={styles.brandLine}>
+                    <img src={logo} alt="" />
+                    <strong>The Taste Bud by Joy</strong>
+                    {!item.read_at && <span className={styles.unreadDot} aria-label="Unread" />}
+                  </span>
+                  <span className={styles.title}>{item.title}</span>
+                  <span className={styles.body}>{item.body}</span>
+                  {admin && item.actor_name && (
+                    <span className={styles.actor}>
+                      <span className={styles.role}>{item.actor_role || 'customer'}</span>
+                      <strong>{item.actor_name}</strong>
+                      <span>{item.actor_email}</span>
+                      {item.actor_order_number && <span>Order {item.actor_order_number}</span>}
+                      {item.actor_ip_hash && <small>IP fingerprint: {item.actor_ip_hash.slice(0, 12)}</small>}
+                    </span>
+                  )}
+                  <time dateTime={item.created_at}>
+                    {formatDateTime(item.created_at)}
+                  </time>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link className={styles.viewAll} to="/notifications" onClick={() => setOpen(false)}>
+          View all notifications
+        </Link>
+      </section>
+    </div>,
+    document.body,
+  )
+
+  return (
+    <>
+      <div className={`${styles.root} ${admin ? styles.admin : ''} ${home ? styles.home : ''} ${menu ? styles.menu : ''} ${profile ? styles.profile : ''} ${cart ? styles.cart : ''} ${messages ? styles.messages : ''} ${inline ? styles.inline : ''} ${navRelative ? styles.navRelative : ''}`} ref={rootRef}>
+        <button
+          className={`${styles.trigger} ${currentUnreadCount > 0 ? styles.hasUnread : ''}`}
+          type="button"
+          aria-label={`Notifications${currentUnreadCount ? `, ${currentUnreadCount} unread` : ''}`}
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <NotificationIcon />
+          {currentUnreadCount > 0 && (
+            <span className={styles.count} aria-hidden="true">{currentUnreadCount > 9 ? '9+' : currentUnreadCount}</span>
+          )}
+        </button>
+      </div>
+      {notificationPanel}
+    </>
   )
 }
 

@@ -95,14 +95,20 @@
   font-weight: 800;
 }
 
-.panel {
+.overlay {
   position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+}
+
+.panel {
+  position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  top: 50%;
-  right: auto;
-  left: 50%;
   width: min(440px, calc(100vw - 1.25rem));
   max-height: min(82dvh, 700px);
   overflow: hidden;
@@ -111,16 +117,15 @@
   background: #fffdfa;
   box-shadow: 0 16px 48px rgb(34 17 10 / 25%);
   color: #2b1c17;
-  transform: translate(-50%, -50%);
 }
 
 .backdrop {
-  position: fixed;
+  position: absolute;
   z-index: 0;
   inset: 0;
   display: block;
-  width: 100vw;
-  height: 100dvh;
+  width: 100%;
+  height: 100%;
   border: 0;
   background: rgb(20 10 7 / 58%);
   -webkit-backdrop-filter: blur(4px);

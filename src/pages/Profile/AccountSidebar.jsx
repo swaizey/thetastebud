@@ -19,7 +19,7 @@ function AccountIcon({ name }) {
   return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>
 }
 
-function AccountSidebar({ profile, active }) {
+function AccountSidebar({ profile, active, onFavoritesClick }) {
   const { logout } = useAuth()
   const navigate = useNavigate()
 
@@ -57,6 +57,13 @@ function AccountSidebar({ profile, active }) {
             key={label}
             to={to}
             state={to.startsWith('/profile') ? { profile } : undefined}
+            aria-haspopup={key === 'favorites' && onFavoritesClick ? 'dialog' : undefined}
+            onClick={key === 'favorites' && onFavoritesClick
+              ? (event) => {
+                event.preventDefault()
+                onFavoritesClick()
+              }
+              : undefined}
           >
             <AccountIcon name={icon} />
             <span>{label}</span>
